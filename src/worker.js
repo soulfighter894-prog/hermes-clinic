@@ -139,7 +139,7 @@ async function handle(req,env){
     if(p==="/api/availability/month"&&req.method==="GET"){
       const month=url.searchParams.get("month"),operatorId=url.searchParams.get("operatorId"),serviceId=url.searchParams.get("serviceId");
       if(!/^\d{4}-\d{2}$/.test(month||""))return json({error:"ماه نامعتبر است."},400);
-      const service=await env.DB.prepare("SELECT specialty FROM services WHERE id=? AND active=1").bind(serviceId||"").first();if(!service)return json({error:"خدمت معتبر نیست."},400);
+      const service=await env.DB.prepare("SELECT id,specialty FROM services WHERE id=? AND active=1").bind(serviceId||"").first();if(!service)return json({error:"خدمت معتبر نیست."},400);
       let operators;
       if(operatorId){const op=await env.DB.prepare("SELECT id FROM users WHERE id=? AND role='operator' AND active=1 AND specialty=?").bind(operatorId,service.specialty).first();if(!op)return json({error:"اپراتور معتبر نیست."},404);operators=[op]}
       else operators=(await env.DB.prepare("SELECT id FROM users WHERE role='operator' AND active=1 AND specialty=?").bind(service.specialty).all()).results;
@@ -153,7 +153,7 @@ async function handle(req,env){
     if(p==="/api/availability"&&req.method==="GET"){
       const date=url.searchParams.get("date"),operatorId=url.searchParams.get("operatorId"),serviceId=url.searchParams.get("serviceId");
       if(!date||!serviceId)return json({error:"تاریخ و خدمت الزامی است."},400);
-      const service=await env.DB.prepare("SELECT specialty FROM services WHERE id=? AND active=1").bind(serviceId).first();if(!service)return json({error:"خدمت معتبر نیست."},400);
+      const service=await env.DB.prepare("SELECT id,specialty FROM services WHERE id=? AND active=1").bind(serviceId).first();if(!service)return json({error:"خدمت معتبر نیست."},400);
       let operators;
       if(operatorId){const op=await env.DB.prepare("SELECT id FROM users WHERE id=? AND role='operator' AND active=1 AND specialty=?").bind(operatorId,service.specialty).first();if(!op)return json({error:"اپراتور معتبر نیست."},404);operators=[op]}
       else operators=(await env.DB.prepare("SELECT id FROM users WHERE role='operator' AND active=1 AND specialty=?").bind(service.specialty).all()).results;
