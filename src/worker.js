@@ -74,9 +74,9 @@ async function handle(req,env){
         return json({user,stats:{today:0,customers:0,pending:0},next});
       }
       const today=tehranDate(),tomorrow=plusDays(today,1);
-      const scope=user.role==="operator"?" AND operator_id=?":"",args=user.role==="operator"?[stamp(today,"00:00"),stamp(tomorrow,"00:00"),user.id]:[stamp(today,"00:00"),stamp(tomorrow,"00:00")];
-      const q=await env.DB.prepare("SELECT COUNT(*) n FROM appointments WHERE status='booked' AND starts_at>=? AND starts_at<?"+scope).bind(...args).first();
-      const customers=user.role==="manager"?await env.DB.prepare("SELECT COUNT(*) n FROM customers").first():await env.DB.prepare("SELECT COUNT(DISTINCT customer_id) n FROM appointments WHERE operator_id=?").bind(user.id).first();
+      const scope=user.role==="operator"?" AND s.specialty=?":"",args=user.role==="operator"?[stamp(today,"00:00"),stamp(tomorrow,"00:00"),user.specialty]:[stamp(today,"00:00"),stamp(tomorrow,"00:00")];
+      const q=await env.DB.prepare("SELECT COUNT(*) n FROM appointments a JOIN services s ON s.id=a.service_id WHERE a.status='booked' AND a.starts_at>=? AND a.starts_at<?"+scope).bind(...args).first();
+      const customers=user.role==="manager"?await env.DB.prepare("SELECT COUNT(*) n FROM customers").first():await env.DB.prepare("SELECT COUNT(DISTINCT a.customer_id) n FROM appointments a JOIN services s ON s.id=a.service_id WHERE s.specialty=?").bind(user.specialty).first();
       const pending=user.role==="manager"?await env.DB.prepare("SELECT COUNT(*) n FROM appointment_requests WHERE status='pending'").first():{n:0};
       return json({user,stats:{today:q.n,customers:customers.n,pending:pending.n}});
     }
@@ -112,7 +112,7 @@ async function handle(req,env){
     }
     if(p==="/api/customers"&&req.method==="GET"){
       let q="SELECT DISTINCT c.* FROM customers c",a=[];
-      if(user.role==="operator"){q+=" JOIN appointments a ON a.customer_id=c.id WHERE a.operator_id=?";a.push(user.id)}
+      if(user.role==="operator"){q+=" JOIN appointments a ON a.customer_id=c.id JOIN services s ON s.id=a.service_id WHERE s.specialty=?";a.push(user.specialty)}
       else if(user.role==="customer"){q+=" WHERE c.user_id=?";a.push(user.id)}
       else q+=" WHERE 1=1";
       const search=url.searchParams.get("q");if(search){q+=" AND (c.first_name LIKE ? OR c.last_name LIKE ? OR c.phone LIKE ?)";a.push("%"+search+"%","%"+search+"%","%"+search+"%")}
@@ -166,7 +166,7 @@ async function handle(req,env){
       const from=url.searchParams.get("from"),to=url.searchParams.get("to");
       if(from){q+=" AND a.starts_at>=?";a.push(from)}
       if(to){q+=" AND a.starts_at<?";a.push(to)}
-      if(user.role==="operator"){q+=" AND a.operator_id=?";a.push(user.id)}
+      if(user.role==="operator"){q+=" AND s.specialty=?";a.push(user.specialty)}
       if(user.role==="customer"){q+=" AND a.customer_id IN (SELECT id FROM customers WHERE user_id=?)";a.push(user.id)}
       const status=url.searchParams.get("status");if(status){q+=" AND a.status=?";a.push(status)}
       const customerId=url.searchParams.get("customerId");if(customerId&&user.role!=="customer"){q+=" AND a.customer_id=?";a.push(customerId)}
@@ -174,7 +174,7 @@ async function handle(req,env){
       return json({appointments:(await env.DB.prepare(q).bind(...a).all()).results});
     }
     if(p==="/api/appointments"&&req.method==="POST"){
-      if(!["manager","operator"].includes(user.role))return json({error:"مشتری فقط می‌تواند درخواست ثبت یا تغییر نوبت ارسال کند."},403);
+      if(user.role!=="manager")return json({error:"فقط مدیر می‌تواند نوبت جدید ثبت کند."},403);
       const b=await bodyOf(req),service=await env.DB.prepare("SELECT * FROM services WHERE id=? AND active=1").bind(b.serviceId).first();
       if(!service)return json({error:"خدمت معتبر نیست."},400);
       if(!await canSeeCustomer(env,user,b.customerId))return json({error:"دسترسی به پرونده مراجعه‌کننده ندارید."},403);
@@ -197,7 +197,8 @@ async function handle(req,env){
     if(appointmentMatch&&req.method==="PATCH"){
       const id=appointmentMatch[1],a=await env.DB.prepare("SELECT * FROM appointments WHERE id=?").bind(id).first();if(!a)return json({error:"نوبت پیدا نشد."},404);
       if(user.role==="operator"){
-        if(a.operator_id!==user.id)return json({error:"دسترسی ندارید."},403);
+        const ownedService=await env.DB.prepare("SELECT specialty FROM services WHERE id=?").bind(a.service_id).first();
+        if(!ownedService||ownedService.specialty!==user.specialty)return json({error:"دسترسی ندارید."},403);
         if(a.status!=="booked")return json({error:"فقط نوبت رزروشده قابل تغییر وضعیت است."},409);
         const b=await bodyOf(req);if(!["completed","no_show"].includes(b.status))return json({error:"وضعیت نامعتبر است."},400);
         await env.DB.prepare("UPDATE appointments SET status=? WHERE id=?").bind(b.status,id).run();await audit(env,user.id,"status","appointment",id,b.status);return json({ok:true});
@@ -258,7 +259,7 @@ async function handle(req,env){
     }
     if(p==="/api/reminders/tomorrow"&&req.method==="GET"){
       if(user.role==="customer")return json({appointments:[]});
-      const tomorrow=plusDays(tehranDate(),1),scope=user.role==="operator"?" AND a.operator_id=?":"",args=scope?[stamp(tomorrow,"00:00"),stamp(plusDays(tomorrow,1),"00:00"),user.id]:[stamp(tomorrow,"00:00"),stamp(plusDays(tomorrow,1),"00:00")];
+      const tomorrow=plusDays(tehranDate(),1),scope=user.role==="operator"?" AND s.specialty=?":"",args=scope?[stamp(tomorrow,"00:00"),stamp(plusDays(tomorrow,1),"00:00"),user.specialty]:[stamp(tomorrow,"00:00"),stamp(plusDays(tomorrow,1),"00:00")];
       const appointments=(await env.DB.prepare("SELECT a.*,c.first_name customer_first,c.last_name customer_last,c.phone customer_phone,s.name service_name,u.first_name operator_first,u.last_name operator_last FROM appointments a JOIN customers c ON c.id=a.customer_id JOIN services s ON s.id=a.service_id JOIN users u ON u.id=a.operator_id WHERE a.status='booked' AND a.starts_at>=? AND a.starts_at<?"+scope+" ORDER BY a.starts_at").bind(...args).all()).results;return json({appointments,date:tomorrow});
     }
     if(p==="/api/settings"&&req.method==="GET")return json({settings:{clinicName:"کلینیک هرمس",timezone:"Asia/Tehran",startTime:"16:00",endTime:"20:00",slotMinutes:30,closedWeekday:5}});
