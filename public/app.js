@@ -24,7 +24,9 @@ async function settings(){if(S.user.role!=='manager'){root.innerHTML=head('تن�
 async function newCustomer(){
 root.innerHTML=head('مراجعه‌کننده جدید','ثبت پرونده')+`<form id="cform" class="card" novalidate>`+fld('نام','firstName')+fld('نام خانوادگی','lastName')+fld('شماره تماس','phone','tel')+`<label class="field"><span>یادداشت پرونده</span><textarea name="notes"></textarea></label><label class="checkline"><input type="checkbox" name="createAccount" id="account"> ایجاد حساب کاربری برای مشتری</label><div id="accountfields" hidden>`+fld('نام کاربری','username')+fld('رمز عبور (حداقل ۱۲ نویسه)','password','password')+`</div><button type="submit" class="btn primary block" id="save-customer">ثبت مراجعه‌کننده</button><p id="msg" class="formmsg" role="status" aria-live="polite"></p></form>`;
 const form=document.querySelector('#cform'),btn=document.querySelector('#save-customer'),msg=document.querySelector('#msg'),account=document.querySelector('#account');
-account.addEventListener('change',()=>document.querySelector('#accountfields').hidden=!account.checked);
+const accountFields=document.querySelector('#accountfields'),usernameInput=form.querySelector('[name="username"]'),passwordInput=form.querySelector('[name="password"]');
+usernameInput.required=false;passwordInput.required=false;
+account.addEventListener('change',()=>{accountFields.hidden=!account.checked;usernameInput.required=account.checked;passwordInput.required=account.checked;});
 const submitCustomer=async e=>{
 if(e)e.preventDefault();
 if(btn.disabled)return;
