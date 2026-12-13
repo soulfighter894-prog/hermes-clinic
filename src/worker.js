@@ -75,7 +75,7 @@ async function handle(request, env) {
         return json({user,stats:{today:0,customers:0,pending:0}});
       }
       return json({error:"این بخش هنوز در نسخه بعدی فعال می‌شود."},404);
-    } catch(e) { return json({error:"خطای داخلی سامانه."},500); }
+    } catch(e) { console.error("HERMES_API_ERROR", url.pathname, e?.stack || e); return json({error:"خطای داخلی سامانه."},500); }
   }
   return env.ASSETS.fetch(request);
 }
