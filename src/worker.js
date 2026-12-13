@@ -250,6 +250,6 @@ async function handle(req,env){
     }
     if(p==="/api/settings"&&req.method==="GET")return json({settings:{clinicName:"کلینیک هرمس",timezone:"Asia/Tehran",startTime:"16:00",endTime:"20:00",slotMinutes:30,closedWeekday:5}});
     return json({error:"مسیر درخواستی پیدا نشد."},404);
-  }catch(e){console.error("HERMES_API_ERROR",p,e?.stack||e);if(String(e?.message||e).includes("UNIQUE constraint failed"))return json({error:"این زمان هم‌زمان رزرو شد. ساعت دیگری انتخاب کنید."},409);return json({error:"خطای داخلی سامانه."},500)}
+  }catch(e){const message=String(e?.message||e);console.error("HERMES_API_ERROR",p,e?.stack||e);if(message.includes("appointments.operator_id"))return json({error:"این زمان هم‌زمان رزرو شد. ساعت دیگری انتخاب کنید."},409);if(message.includes("users.username"))return json({error:"این نام کاربری قبلاً استفاده شده است."},409);if(message.includes("customers.user_id"))return json({error:"این حساب قبلاً به یک پرونده مشتری متصل شده است."},409);return json({error:"خطای داخلی سامانه."},500)}
 }
 export default {fetch:handle};
