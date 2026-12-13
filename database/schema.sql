@@ -81,3 +81,6 @@ INSERT OR IGNORE INTO services(id,name,specialty,interval_days) VALUES
  ('svc-laser','لیزر بدن','laser',30),
  ('svc-rf','RF','rf',7),
  ('svc-slimming','دستگاه لاغری','slimming',7);
+
+-- Prevent double booking for an operator's active slot.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_appointments_operator_slot_booked ON appointments(operator_id, starts_at) WHERE status = 'booked';
