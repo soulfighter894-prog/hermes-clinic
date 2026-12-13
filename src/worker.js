@@ -136,6 +136,16 @@ async function handle(req,env){
       if(user.role!=="manager")return json({error:"دسترسی ندارید."},403);
       const b=await bodyOf(req);await env.DB.prepare("UPDATE customers SET first_name=COALESCE(?,first_name),last_name=COALESCE(?,last_name),phone=COALESCE(?,phone),notes=COALESCE(?,notes) WHERE id=?").bind(b.firstName||null,b.lastName||null,b.phone||null,b.notes??null,customerMatch[1]).run();return json({ok:true});
     }
+    if(p==="/api/availability/month"&&req.method==="GET"){
+      const month=url.searchParams.get("month"),operatorId=url.searchParams.get("operatorId");
+      if(!/^\\d{4}-\\d{2}$/.test(month||"")||!operatorId)return json({error:"ماه و اپراتور الزامی است."},400);
+      const op=await env.DB.prepare("SELECT id FROM users WHERE id=? AND role='operator' AND active=1").bind(operatorId).first();if(!op)return json({error:"اپراتور معتبر نیست."},404);
+      const start=month+"-01",md=new Date(start+"T12:00:00Z");md.setUTCMonth(md.getUTCMonth()+1);const end=md.toISOString().slice(0,10);
+      const rows=(await env.DB.prepare("SELECT starts_at FROM appointments WHERE operator_id=? AND starts_at>=? AND starts_at<? AND status='booked'").bind(operatorId,stamp(start,"00:00"),stamp(end,"00:00")).all()).results;
+      const counts={};for(const row of rows){const d=dateOf(row.starts_at);counts[d]=(counts[d]||0)+1}
+      const disabled=[];for(let d=start;d<end;d=plusDays(d,1)){if(isFriday(d)||(d>=tehranDate()&&(counts[d]||0)>=8))disabled.push(d)}
+      return json({month,disabledDates:disabled,fullDates:Object.keys(counts).filter(d=>counts[d]>=8)});
+    }
     if(p==="/api/availability"&&req.method==="GET"){
       const date=url.searchParams.get("date"),operatorId=url.searchParams.get("operatorId");
       if(!date||!operatorId)return json({error:"تاریخ و اپراتور الزامی است."},400);
