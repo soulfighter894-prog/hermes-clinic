@@ -19,7 +19,7 @@ const dateOf = s => String(s||"").slice(0,10);
 const timeOf = s => String(s||"").slice(11,16);
 const stamp = (date,time) => date+"T"+time+":00+03:30";
 const isFriday = date => new Date(date+"T12:00:00Z").getUTCDay()===5;
-const validSlot = (date,time) => /^\d{4}-\d{2}-\d{2}$/.test(date)&&/^([01]\d|2[0-3]):[0-5]\d$/.test(time)&&!isFriday(date)&&Number(time.slice(0,2))>=16&&Number(time.slice(0,2))<20&&["00","30"].includes(time.slice(3,5));
+const validSlot = (date,time) => /^\d{4}-\d{2}-\d{2}$/.test(date)&&date>=tehranDate()&&/^([01]\d|2[0-3]):[0-5]\d$/.test(time)&&!isFriday(date)&&Number(time.slice(0,2))>=16&&Number(time.slice(0,2))<20&&["00","30"].includes(time.slice(3,5));
 const audit = (env,actor,action,type,id,details="") => env.DB.prepare("INSERT INTO audit_log(id,actor_id,action,entity_type,entity_id,details) VALUES(?,?,?,?,?,?)").bind(uid(),actor,action,type,id,details);
 async function occupied(env,operatorId,date,time,exceptId){
   let q="SELECT id FROM appointments WHERE operator_id=? AND starts_at=? AND status='booked'";
@@ -247,6 +247,6 @@ async function handle(req,env){
     }
     if(p==="/api/settings"&&req.method==="GET")return json({settings:{clinicName:"کلینیک هرمس",timezone:"Asia/Tehran",startTime:"16:00",endTime:"20:00",slotMinutes:30,closedWeekday:5}});
     return json({error:"مسیر درخواستی پیدا نشد."},404);
-  }catch(e){console.error("HERMES_API_ERROR",p,e?.stack||e);return json({error:"خطای داخلی سامانه."},500)}
+  }catch(e){console.error("HERMES_API_ERROR",p,e?.stack||e);if(String(e?.message||e).includes("UNIQUE constraint failed"))return json({error:"این زمان هم‌زمان رزرو شد. ساعت دیگری انتخاب کنید."},409);return json({error:"خطای داخلی سامانه."},500)}
 }
 export default {fetch:handle};
