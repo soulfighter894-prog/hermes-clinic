@@ -10,7 +10,7 @@ not_found_handling = "single-page-application"
 [[d1_databases]]
 binding = "DB"
 database_name = "hermes-db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "4fa8903b-cb3d-4aa8-a939-4249aeff33a4"
 
 [vars]
 APP_NAME = "HERMES"
