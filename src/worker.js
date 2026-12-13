@@ -147,7 +147,7 @@ async function handle(req,env){
       const ids=operators.map(x=>x.id),counts={};
       if(ids.length){const marks=ids.map(()=>"?").join(",");const rows=(await env.DB.prepare("SELECT starts_at,COUNT(*) n FROM appointments WHERE operator_id IN ("+marks+") AND starts_at>=? AND starts_at<? AND status='booked' GROUP BY starts_at").bind(...ids,stamp(start,"00:00"),stamp(end,"00:00")).all()).results;for(const row of rows){const d=dateOf(row.starts_at);counts[d]=(counts[d]||0)+1}}
       const capacity=operators.length*8,disabled=[];for(let d=start;d<end;d=plusDays(d,1)){if(isFriday(d)||(d>=tehranDate()&&(!capacity||((counts[d]||0)>=capacity))))disabled.push(d)}
-      return json({month,disabledDates:disabled,fullDates:Object.keys(counts).filter(d=>counts[d]>=capacity)});
+      return json({month,operatorCount:operators.length,disabledDates:disabled,fullDates:Object.keys(counts).filter(d=>capacity>0&&counts[d]>=capacity)});
     }
     if(p==="/api/availability"&&req.method==="GET"){
       const date=url.searchParams.get("date"),operatorId=url.searchParams.get("operatorId"),serviceId=url.searchParams.get("serviceId");
@@ -159,7 +159,7 @@ async function handle(req,env){
       const ids=operators.map(x=>x.id),busyByOperator={};
       if(ids.length){const marks=ids.map(()=>"?").join(",");const rows=(await env.DB.prepare("SELECT operator_id,starts_at FROM appointments WHERE operator_id IN ("+marks+") AND starts_at>=? AND starts_at<? AND status='booked'").bind(...ids,stamp(date,"00:00"),stamp(plusDays(date,1),"00:00")).all()).results;for(const row of rows){(busyByOperator[row.operator_id]??=new Set()).add(timeOf(row.starts_at))}}
       const slots=[];for(let h=16;h<20;h++)for(let m of [0,30]){const t=String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");slots.push({time:t,available:!isFriday(date)&&operators.some(op=>!busyByOperator[op.id]?.has(t))})}
-      return json({date,closed:isFriday(date),slots});
+      return json({date,operatorCount:operators.length,closed:isFriday(date),slots});
     }
     if(p==="/api/appointments"&&req.method==="GET"){
       let q="SELECT a.*,c.first_name customer_first,c.last_name customer_last,c.phone customer_phone,s.name service_name,s.specialty,u.first_name operator_first,u.last_name operator_last FROM appointments a JOIN customers c ON c.id=a.customer_id JOIN services s ON s.id=a.service_id JOIN users u ON u.id=a.operator_id WHERE 1=1",a=[];
