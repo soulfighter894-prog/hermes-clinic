@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS appointments (
   id TEXT PRIMARY KEY,
   customer_id TEXT NOT NULL REFERENCES customers(id),
   operator_id TEXT NOT NULL REFERENCES users(id),
+  service_slot_key TEXT,
   service_id TEXT NOT NULL REFERENCES services(id),
   starts_at TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'booked' CHECK(status IN ('booked','completed','cancelled','no_show')),
@@ -82,5 +83,5 @@ INSERT OR IGNORE INTO services(id,name,specialty,interval_days) VALUES
  ('svc-rf','RF','rf',7),
  ('svc-slimming','دستگاه لاغری','slimming',7);
 
--- Prevent double booking for an operator's active slot.
-CREATE UNIQUE INDEX IF NOT EXISTS idx_appointments_operator_slot_booked ON appointments(operator_id, starts_at) WHERE status = 'booked';
+-- Prevent double booking for the same service and time.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_appointments_service_slot_key ON appointments(service_slot_key) WHERE service_slot_key IS NOT NULL AND status = 'booked';
