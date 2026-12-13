@@ -158,7 +158,7 @@ async function handle(req,env){
       return json({date,closed:isFriday(date),slots});
     }
     if(p==="/api/appointments"&&req.method==="GET"){
-      let q="SELECT a.*,c.first_name customer_first,c.last_name customer_last,c.phone customer_phone,s.name service_name,s.specialty,u.first_name operator_first,u.last_name operator_last FROM appointments a JOIN customers c ON c.id=a.customer_id JOIN services s ON s.id=a.service_id JOIN users u ON u.id=a.operator_id WHERE 1=1",a=[];
+      let q="SELECT a.*,c.first_name customer_first,c.last_name customer_last,c.phone customer_phone,s.name service_name,s.specialty,u.first_name operator_first,u.last_name operator_last FROM appointments a JOIN customers c ON c.id=a.customer_id JOIN services s ON s.id=a.service_id JOIN users u ON u.id=a.operator_id WHERE a.status<>'cancelled'",a=[];
       const from=url.searchParams.get("from"),to=url.searchParams.get("to");
       if(from){q+=" AND a.starts_at>=?";a.push(from)}
       if(to){q+=" AND a.starts_at<?";a.push(to)}
@@ -249,7 +249,7 @@ async function handle(req,env){
     if(p==="/api/reminders/tomorrow"&&req.method==="GET"){
       if(user.role==="customer")return json({appointments:[]});
       const tomorrow=plusDays(tehranDate(),1),scope=user.role==="operator"?" AND s.specialty=?":"",args=scope?[stamp(tomorrow,"00:00"),stamp(plusDays(tomorrow,1),"00:00"),user.specialty]:[stamp(tomorrow,"00:00"),stamp(plusDays(tomorrow,1),"00:00")];
-      const appointments=(await env.DB.prepare("SELECT a.*,c.first_name customer_first,c.last_name customer_last,c.phone customer_phone,s.name service_name,u.first_name operator_first,u.last_name operator_last FROM appointments a JOIN customers c ON c.id=a.customer_id JOIN services s ON s.id=a.service_id JOIN users u ON u.id=a.operator_id WHERE a.status='booked' AND a.starts_at>=? AND a.starts_at<?"+scope+" ORDER BY a.starts_at").bind(...args).all()).results;return json({appointments,date:tomorrow});
+      const appointments=(await env.DB.prepare("SELECT a.*,c.first_name customer_first,c.last_name customer_last,c.phone customer_phone,s.name service_name,u.first_name operator_first,u.last_name operator_last FROM appointments a JOIN customers c ON c.id=a.customer_id JOIN services s ON s.id=a.service_id LEFT JOIN users u ON u.id=a.operator_id WHERE a.status='booked' AND substr(a.starts_at,1,10)=?"+(scope?" AND s.specialty=?":"")+" ORDER BY a.starts_at").bind(...(scope?[tomorrow,user.specialty]:[tomorrow])).all()).results;return json({appointments,date:tomorrow});
     }
     if(p==="/api/settings"&&req.method==="GET")return json({settings:{clinicName:"کلینیک هرمس",timezone:"Asia/Tehran",startTime:"16:00",endTime:"20:00",slotMinutes:30,closedWeekday:5}});
     return json({error:"مسیر درخواستی پیدا نشد."},404);
