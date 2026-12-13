@@ -19,7 +19,7 @@ const dateOf = s => String(s||"").slice(0,10);
 const timeOf = s => String(s||"").slice(11,16);
 const stamp = (date,time) => date+"T"+time+":00+03:30";
 const isFriday = date => new Date(date+"T12:00:00Z").getUTCDay()===5;
-const validSlot = (date,time) => /^\\d{4}-\\d{2}-\\d{2}$/.test(date)&&/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)&&!isFriday(date)&&Number(time.slice(0,2))>=16&&Number(time.slice(0,2))<20&&["00","30"].includes(time.slice(3,5));
+const validSlot = (date,time) => /^\d{4}-\d{2}-\d{2}$/.test(date)&&/^([01]\d|2[0-3]):[0-5]\d$/.test(time)&&!isFriday(date)&&Number(time.slice(0,2))>=16&&Number(time.slice(0,2))<20&&["00","30"].includes(time.slice(3,5));
 const audit = (env,actor,action,type,id,details="") => env.DB.prepare("INSERT INTO audit_log(id,actor_id,action,entity_type,entity_id,details) VALUES(?,?,?,?,?,?)").bind(uid(),actor,action,type,id,details);
 async function occupied(env,operatorId,date,time,exceptId){
   let q="SELECT id FROM appointments WHERE operator_id=? AND starts_at=? AND status='booked'";
@@ -45,7 +45,7 @@ async function handle(req,env){
     if(p==="/api/setup/manager"&&req.method==="POST"){
       const b=await bodyOf(req);
       if(!env.HERMES_SETUP_KEY||b.setupKey!==env.HERMES_SETUP_KEY)return json({error:"کلید راه‌اندازی نادرست است."},403);
-      if(!/^[\\p{L}0-9_.-]{3,32}$/u.test(b.username||"")||(b.password||"").length<12)return json({error:"نام کاربری نامعتبر است یا رمز عبور کمتر از ۱۲ نویسه است."},400);
+      if(!/^[\p{L}0-9_.-]{3,32}$/u.test(b.username||"")||(b.password||"").length<12)return json({error:"نام کاربری نامعتبر است یا رمز عبور کمتر از ۱۲ نویسه است."},400);
       if(!b.firstName?.trim()||!b.lastName?.trim())return json({error:"نام و نام خانوادگی الزامی است."},400);
       const n=await env.DB.prepare("SELECT COUNT(*) n FROM users WHERE role='manager'").first();if(Number(n?.n||0)>0)return json({error:"مدیر اصلی قبلاً ساخته شده است."},409);
       const id=uid(),salt=uid(),hash=await derive(b.password,salt);
@@ -94,7 +94,7 @@ async function handle(req,env){
     if(p==="/api/users"&&req.method==="POST"){
       if(user.role!=="manager")return json({error:"فقط مدیر می‌تواند حساب بسازد."},403);
       const b=await bodyOf(req);
-      if(!["manager","operator","customer"].includes(b.role)||!b.firstName?.trim()||!b.lastName?.trim()||!/^[\\p{L}0-9_.-]{3,32}$/u.test(b.username||"")||(b.password||"").length<12)return json({error:"اطلاعات حساب کامل نیست؛ رمز باید حداقل ۱۲ نویسه باشد."},400);
+      if(!["manager","operator","customer"].includes(b.role)||!b.firstName?.trim()||!b.lastName?.trim()||!/^[\p{L}0-9_.-]{3,32}$/u.test(b.username||"")||(b.password||"").length<12)return json({error:"اطلاعات حساب کامل نیست؛ رمز باید حداقل ۱۲ نویسه باشد."},400);
       if(b.role==="operator"&&!["laser","rf","slimming"].includes(b.specialty))return json({error:"تخصص اپراتور را انتخاب کنید."},400);
       const id=uid(),salt=uid(),hash=await derive(b.password,salt);
       await env.DB.prepare("INSERT INTO users(id,first_name,last_name,username,phone,password_hash,password_salt,role,specialty) VALUES(?,?,?,?,?,?,?,?,?)").bind(id,b.firstName.trim(),b.lastName.trim(),b.username,b.phone||null,hash,salt,b.role,b.role==="operator"?b.specialty:null).run();
@@ -102,7 +102,7 @@ async function handle(req,env){
       await audit(env,user.id,"create","user",id,b.role);
       return json({ok:true,id},201);
     }
-    const userMatch=p.match(/^\\/api\\/users\\/([^/]+)$/);
+    const userMatch=p.match(/^\/api\/users\/([^/]+)$/);
     if(userMatch&&req.method==="PATCH"){
       if(user.role!=="manager")return json({error:"دسترسی ندارید."},403);
       const b=await bodyOf(req),id=userMatch[1];
@@ -124,14 +124,14 @@ async function handle(req,env){
       const b=await bodyOf(req);if(!b.firstName?.trim()||!b.lastName?.trim()||!b.phone?.trim())return json({error:"نام، نام خانوادگی و شماره تماس الزامی است."},400);
       const id=uid();
       if(b.createAccount){
-        if(!/^[\\p{L}0-9_.-]{3,32}$/u.test(b.username||"")||(b.password||"").length<12)return json({error:"برای حساب مشتری نام کاربری و رمز حداقل ۱۲ نویسه‌ای لازم است."},400);
+        if(!/^[\p{L}0-9_.-]{3,32}$/u.test(b.username||"")||(b.password||"").length<12)return json({error:"برای حساب مشتری نام کاربری و رمز حداقل ۱۲ نویسه‌ای لازم است."},400);
         const uid2=uid(),salt=uid(),hash=await derive(b.password,salt);
         await env.DB.prepare("INSERT INTO users(id,first_name,last_name,username,phone,password_hash,password_salt,role) VALUES(?,?,?,?,?,?,?,'customer')").bind(uid2,b.firstName.trim(),b.lastName.trim(),b.username,b.phone,hash,salt).run();
         await env.DB.prepare("INSERT INTO customers(id,user_id,first_name,last_name,phone,notes) VALUES(?,?,?,?,?,?)").bind(id,uid2,b.firstName.trim(),b.lastName.trim(),b.phone,b.notes||null).run();
       }else await env.DB.prepare("INSERT INTO customers(id,first_name,last_name,phone,notes) VALUES(?,?,?,?,?)").bind(id,b.firstName.trim(),b.lastName.trim(),b.phone,b.notes||null).run();
       await audit(env,user.id,"create","customer",id);return json({ok:true,id},201);
     }
-    const customerMatch=p.match(/^\\/api\\/customers\\/([^/]+)$/);
+    const customerMatch=p.match(/^\/api\/customers\/([^/]+)$/);
     if(customerMatch&&req.method==="PATCH"){
       if(user.role!=="manager")return json({error:"دسترسی ندارید."},403);
       const b=await bodyOf(req);await env.DB.prepare("UPDATE customers SET first_name=COALESCE(?,first_name),last_name=COALESCE(?,last_name),phone=COALESCE(?,phone),notes=COALESCE(?,notes) WHERE id=?").bind(b.firstName||null,b.lastName||null,b.phone||null,b.notes??null,customerMatch[1]).run();return json({ok:true});
@@ -170,7 +170,7 @@ async function handle(req,env){
       await env.DB.batch(stmts);await audit(env,user.id,"create","appointment",entries[0].id,"sessions="+count);
       return json({ok:true,created:entries.length},201);
     }
-    const appointmentMatch=p.match(/^\\/api\\/appointments\\/([^/]+)$/);
+    const appointmentMatch=p.match(/^\/api\/appointments\/([^/]+)$/);
     if(appointmentMatch&&req.method==="PATCH"){
       const id=appointmentMatch[1],a=await env.DB.prepare("SELECT * FROM appointments WHERE id=?").bind(id).first();if(!a)return json({error:"نوبت پیدا نشد."},404);
       if(user.role==="operator"){
@@ -215,7 +215,7 @@ async function handle(req,env){
       }
       const id=uid();await env.DB.prepare("INSERT INTO appointment_requests(id,appointment_id,customer_id,requested_starts_at,request_type,note) VALUES(?,?,?,?,?,?)").bind(id,a.id,c.id,b.requestedStartsAt||null,b.requestType,b.note||null).run();return json({ok:true,id},201);
     }
-    const requestMatch=p.match(/^\\/api\\/requests\\/([^/]+)$/);
+    const requestMatch=p.match(/^\/api\/requests\/([^/]+)$/);
     if(requestMatch&&req.method==="PATCH"){
       if(user.role!=="manager")return json({error:"دسترسی ندارید."},403);
       const id=requestMatch[1],b=await bodyOf(req),r=await env.DB.prepare("SELECT * FROM appointment_requests WHERE id=? AND status='pending'").bind(id).first();if(!r)return json({error:"درخواست پیدا نشد یا قبلاً بررسی شده."},404);
