@@ -171,7 +171,7 @@ async function handle(req,env){
       if(!["manager","operator"].includes(user.role))return json({error:"مشتری فقط می‌تواند درخواست ثبت یا تغییر نوبت ارسال کند."},403);
       const b=await bodyOf(req),service=await env.DB.prepare("SELECT * FROM services WHERE id=? AND active=1").bind(b.serviceId).first(),op=await env.DB.prepare("SELECT * FROM users WHERE id=? AND role='operator' AND active=1").bind(user.role==="operator"?user.id:b.operatorId).first();
       if(!service||!op||op.specialty!==service.specialty)return json({error:"خدمت یا اپراتور معتبر نیست."},400);
-      if(!await canSeeCustomer(env,{...user,role:user.role==="operator"?"manager":user.role},b.customerId)&&user.role!=="manager")return json({error:"دسترسی به پرونده مراجعه‌کننده ندارید."},403);
+      if(!await canSeeCustomer(env,user,b.customerId))return json({error:"دسترسی به پرونده مراجعه‌کننده ندارید."},403);
       const count=Math.max(1,Math.min(30,Number(b.sessionCount)||1)),date=dateOf(b.startsAt),time=timeOf(b.startsAt);
       if(!validSlot(date,time))return json({error:"زمان نوبت باید شنبه تا پنجشنبه بین ۱۶ تا ۲۰ و در بازه نیم‌ساعته باشد."},400);
       const entries=[];
