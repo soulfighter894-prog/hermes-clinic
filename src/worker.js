@@ -185,10 +185,12 @@ async function handle(req,env){
       const id=appointmentMatch[1],a=await env.DB.prepare("SELECT * FROM appointments WHERE id=?").bind(id).first();if(!a)return json({error:"نوبت پیدا نشد."},404);
       if(user.role==="operator"){
         if(a.operator_id!==user.id)return json({error:"دسترسی ندارید."},403);
+        if(a.status!=="booked")return json({error:"فقط نوبت رزروشده قابل تغییر وضعیت است."},409);
         const b=await bodyOf(req);if(!["completed","no_show"].includes(b.status))return json({error:"وضعیت نامعتبر است."},400);
         await env.DB.prepare("UPDATE appointments SET status=? WHERE id=?").bind(b.status,id).run();await audit(env,user.id,"status","appointment",id,b.status);return json({ok:true});
       }
       if(user.role!=="manager")return json({error:"دسترسی ندارید."},403);
+      if(a.status!=="booked")return json({error:"فقط نوبت رزروشده قابل ویرایش یا لغو است."},409);
       const b=await bodyOf(req);
       if(b.cancel){
         if(b.scope==="all"){
@@ -223,6 +225,7 @@ async function handle(req,env){
       if(b.requestType==="reschedule"){
         const d=dateOf(b.requestedStartsAt),t=timeOf(b.requestedStartsAt);if(!validSlot(d,t)||await occupied(env,a.operator_id,d,t))return json({error:"زمان انتخابی آزاد نیست."},409);
       }
+      const pending=await env.DB.prepare("SELECT id FROM appointment_requests WHERE appointment_id=? AND status='pending'").bind(a.id).first();if(pending)return json({error:"برای این نوبت یک درخواست در انتظار بررسی دارید."},409);
       const id=uid();await env.DB.prepare("INSERT INTO appointment_requests(id,appointment_id,customer_id,requested_starts_at,request_type,note) VALUES(?,?,?,?,?,?)").bind(id,a.id,c.id,b.requestedStartsAt||null,b.requestType,b.note||null).run();return json({ok:true,id},201);
     }
     const requestMatch=p.match(/^\/api\/requests\/([^/]+)$/);
