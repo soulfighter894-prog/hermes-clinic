@@ -70,7 +70,7 @@ async function handle(req,env){
     if(p==="/api/dashboard"&&req.method==="GET"){
       if(user.role==="customer"){
         const c=await env.DB.prepare("SELECT id FROM customers WHERE user_id=?").bind(user.id).first();
-        const next=c?await env.DB.prepare("SELECT a.*,s.name service_name,u.first_name operator_first,u.last_name operator_last FROM appointments a JOIN services s ON s.id=a.service_id JOIN users u ON u.id=a.operator_id WHERE a.customer_id=? AND a.status='booked' AND a.starts_at>=? ORDER BY a.starts_at LIMIT 1").bind(c.id,new Date().toISOString()).first():null;
+        const next=c?await env.DB.prepare("SELECT a.*,s.name service_name,u.first_name operator_first,u.last_name operator_last FROM appointments a JOIN services s ON s.id=a.service_id JOIN users u ON u.id=a.operator_id WHERE a.customer_id=? AND a.status='booked' AND a.starts_at>=? ORDER BY a.starts_at LIMIT 1").bind(c.id,stamp(tehranDate(),"00:00")).first():null;
         return json({user,stats:{today:0,customers:0,pending:0},next});
       }
       const today=tehranDate(),tomorrow=plusDays(today,1);
@@ -192,7 +192,7 @@ async function handle(req,env){
       const targetDate=dateOf(b.startsAt),targetTime=timeOf(b.startsAt),newOp=b.operatorId||a.operator_id;
       if(!validSlot(targetDate,targetTime))return json({error:"زمان انتخابی مجاز نیست."},400);
       if(await occupied(env,newOp,targetDate,targetTime,id))return json({error:"این ساعت قبلاً رزرو شده است."},409);
-      const delta=Math.round((new Date(targetDate+"T12:00:00Z")-new Date(dateOf(a.starts_at)+"T12:00:00Z"))/86400000);
+      const targetOperator=await env.DB.prepare("SELECT specialty FROM users WHERE id=? AND role='operator' AND active=1").bind(newOp).first();const serviceCheck=await env.DB.prepare("SELECT specialty FROM services WHERE id=?").bind(a.service_id).first();if(!targetOperator||targetOperator.specialty!==serviceCheck.specialty)return json({error:"اپراتور با تخصص این خدمت هماهنگ نیست."},400);const delta=Math.round((new Date(targetDate+"T12:00:00Z")-new Date(dateOf(a.starts_at)+"T12:00:00Z"))/86400000);
       const updates=[{id,date:targetDate,time:targetTime,op:newOp}];
       if(b.futureMode==="sync"){
         const future=(await env.DB.prepare("SELECT id,starts_at FROM appointments WHERE customer_id=? AND service_id=? AND starts_at>? AND status='booked' ORDER BY starts_at").bind(a.customer_id,a.service_id,a.starts_at).all()).results;
@@ -208,7 +208,7 @@ async function handle(req,env){
       if(user.role!=="customer")return json({error:"این عملیات فقط برای حساب مشتری است."},403);
       const b=await bodyOf(req),c=await env.DB.prepare("SELECT id FROM customers WHERE user_id=?").bind(user.id).first();if(!c)return json({error:"پرونده مشتری متصل نیست."},404);
       const a=await env.DB.prepare("SELECT * FROM appointments WHERE id=? AND customer_id=? AND status='booked'").bind(b.appointmentId,c.id).first();if(!a)return json({error:"نوبت معتبر نیست."},404);
-      const current=await env.DB.prepare("SELECT id FROM appointments WHERE customer_id=? AND service_id=? AND status='booked' AND starts_at>=? ORDER BY starts_at LIMIT 1").bind(c.id,a.service_id,new Date().toISOString()).first();if(!current||current.id!==a.id)return json({error:"فقط نوبت جاری قابل تغییر است."},400);
+      const current=await env.DB.prepare("SELECT id FROM appointments WHERE customer_id=? AND service_id=? AND status='booked' AND starts_at>=? ORDER BY starts_at LIMIT 1").bind(c.id,a.service_id,stamp(tehranDate(),"00:00")).first();if(!current||current.id!==a.id)return json({error:"فقط نوبت جاری قابل تغییر است."},400);
       if(!["reschedule","cancel"].includes(b.requestType))return json({error:"نوع درخواست نامعتبر است."},400);
       if(b.requestType==="reschedule"){
         const d=dateOf(b.requestedStartsAt),t=timeOf(b.requestedStartsAt);if(!validSlot(d,t)||await occupied(env,a.operator_id,d,t))return json({error:"زمان انتخابی آزاد نیست."},409);
