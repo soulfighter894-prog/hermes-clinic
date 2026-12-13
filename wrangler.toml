@@ -15,3 +15,9 @@ database_id = "4fa8903b-cb3d-4aa8-a939-4249aeff33a4"
 [vars]
 APP_NAME = "HERMES"
 TIME_ZONE = "Asia/Tehran"
+
+[observability]
+enabled = true
+
+[observability.logs]
+invocation_logs = true
