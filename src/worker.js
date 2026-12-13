@@ -144,8 +144,9 @@ async function handle(req,env){
       if(operatorId){const op=await env.DB.prepare("SELECT id FROM users WHERE id=? AND role='operator' AND active=1 AND specialty=?").bind(operatorId,service.specialty).first();if(!op)return json({error:"اپراتور معتبر نیست."},404);operators=[op]}
       else operators=(await env.DB.prepare("SELECT id FROM users WHERE role='operator' AND active=1 AND specialty=?").bind(service.specialty).all()).results;
       const start=month+"-01",md=new Date(start+"T12:00:00Z");md.setUTCMonth(md.getUTCMonth()+1);const end=md.toISOString().slice(0,10);
-      const ids=operators.map(x=>x.id),counts={};
-      if(ids.length){const marks=ids.map(()=>"?").join(",");const rows=(await env.DB.prepare("SELECT starts_at,COUNT(*) n FROM appointments WHERE operator_id IN ("+marks+") AND starts_at>=? AND starts_at<? AND status='booked' GROUP BY starts_at").bind(...ids,stamp(start,"00:00"),stamp(end,"00:00")).all()).results;for(const row of rows){const d=dateOf(row.starts_at);counts[d]=(counts[d]||0)+1}}
+      const counts={};
+      const rows=(await env.DB.prepare("SELECT starts_at,COUNT(*) n FROM appointments WHERE service_id=? AND starts_at>=? AND starts_at<? AND status='booked' GROUP BY starts_at").bind(service.id,stamp(start,"00:00"),stamp(end,"00:00")).all()).results;
+      for(const row of rows){const d=dateOf(row.starts_at);counts[d]=(counts[d]||0)+Number(row.n||0)}
       const capacity=operators.length*8,disabled=[];for(let d=start;d<end;d=plusDays(d,1)){if(isFriday(d)||(d>=tehranDate()&&(!capacity||((counts[d]||0)>=capacity))))disabled.push(d)}
       return json({month,operatorCount:operators.length,disabledDates:disabled,fullDates:Object.keys(counts).filter(d=>capacity>0&&counts[d]>=capacity)});
     }
@@ -156,9 +157,11 @@ async function handle(req,env){
       let operators;
       if(operatorId){const op=await env.DB.prepare("SELECT id FROM users WHERE id=? AND role='operator' AND active=1 AND specialty=?").bind(operatorId,service.specialty).first();if(!op)return json({error:"اپراتور معتبر نیست."},404);operators=[op]}
       else operators=(await env.DB.prepare("SELECT id FROM users WHERE role='operator' AND active=1 AND specialty=?").bind(service.specialty).all()).results;
-      const ids=operators.map(x=>x.id),busyByOperator={};
+      const ids=operators.map(x=>x.id),busyByOperator={},serviceBookings={};
       if(ids.length){const marks=ids.map(()=>"?").join(",");const rows=(await env.DB.prepare("SELECT operator_id,starts_at FROM appointments WHERE operator_id IN ("+marks+") AND starts_at>=? AND starts_at<? AND status='booked'").bind(...ids,stamp(date,"00:00"),stamp(plusDays(date,1),"00:00")).all()).results;for(const row of rows){(busyByOperator[row.operator_id]??=new Set()).add(timeOf(row.starts_at))}}
-      const slots=[];for(let h=16;h<20;h++)for(let m of [0,30]){const t=String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");slots.push({time:t,available:!isFriday(date)&&operators.some(op=>!busyByOperator[op.id]?.has(t))})}
+      const serviceRows=(await env.DB.prepare("SELECT starts_at,COUNT(*) n FROM appointments WHERE service_id=? AND starts_at>=? AND starts_at<? AND status='booked' GROUP BY starts_at").bind(service.id,stamp(date,"00:00"),stamp(plusDays(date,1),"00:00")).all()).results;
+      for(const row of serviceRows)serviceBookings[timeOf(row.starts_at)]=Number(row.n||0);
+      const slots=[];for(let h=16;h<20;h++)for(let m of [0,30]){const t=String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");slots.push({time:t,available:!isFriday(date)&&Number(serviceBookings[t]||0)<operators.length&&operators.some(op=>!busyByOperator[op.id]?.has(t))})}
       return json({date,operatorCount:operators.length,closed:isFriday(date),slots});
     }
     if(p==="/api/appointments"&&req.method==="GET"){
