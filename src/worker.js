@@ -138,7 +138,7 @@ async function handle(req,env){
     }
     if(p==="/api/availability/month"&&req.method==="GET"){
       const month=url.searchParams.get("month"),operatorId=url.searchParams.get("operatorId");
-      if(!/^\\d{4}-\\d{2}$/.test(month||"")||!operatorId)return json({error:"ماه و اپراتور الزامی است."},400);
+      if(!/^\d{4}-\d{2}$/.test(month||"")||!operatorId)return json({error:"ماه و اپراتور الزامی است."},400);
       const op=await env.DB.prepare("SELECT id FROM users WHERE id=? AND role='operator' AND active=1").bind(operatorId).first();if(!op)return json({error:"اپراتور معتبر نیست."},404);
       const start=month+"-01",md=new Date(start+"T12:00:00Z");md.setUTCMonth(md.getUTCMonth()+1);const end=md.toISOString().slice(0,10);
       const rows=(await env.DB.prepare("SELECT starts_at FROM appointments WHERE operator_id=? AND starts_at>=? AND starts_at<? AND status='booked'").bind(operatorId,stamp(start,"00:00"),stamp(end,"00:00")).all()).results;
