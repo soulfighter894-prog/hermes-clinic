@@ -137,22 +137,28 @@ async function handle(req,env){
       const b=await bodyOf(req);await env.DB.prepare("UPDATE customers SET first_name=COALESCE(?,first_name),last_name=COALESCE(?,last_name),phone=COALESCE(?,phone),notes=COALESCE(?,notes) WHERE id=?").bind(b.firstName||null,b.lastName||null,b.phone||null,b.notes??null,customerMatch[1]).run();return json({ok:true});
     }
     if(p==="/api/availability/month"&&req.method==="GET"){
-      const month=url.searchParams.get("month"),operatorId=url.searchParams.get("operatorId");
-      if(!/^\d{4}-\d{2}$/.test(month||"")||!operatorId)return json({error:"ماه و اپراتور الزامی است."},400);
-      const op=await env.DB.prepare("SELECT id FROM users WHERE id=? AND role='operator' AND active=1").bind(operatorId).first();if(!op)return json({error:"اپراتور معتبر نیست."},404);
+      const month=url.searchParams.get("month"),operatorId=url.searchParams.get("operatorId"),serviceId=url.searchParams.get("serviceId");
+      if(!/^\d{4}-\d{2}$/.test(month||""))return json({error:"ماه نامعتبر است."},400);
+      const service=await env.DB.prepare("SELECT specialty FROM services WHERE id=? AND active=1").bind(serviceId||"").first();if(!service)return json({error:"خدمت معتبر نیست."},400);
+      let operators;
+      if(operatorId){const op=await env.DB.prepare("SELECT id FROM users WHERE id=? AND role='operator' AND active=1 AND specialty=?").bind(operatorId,service.specialty).first();if(!op)return json({error:"اپراتور معتبر نیست."},404);operators=[op]}
+      else operators=(await env.DB.prepare("SELECT id FROM users WHERE role='operator' AND active=1 AND specialty=?").bind(service.specialty).all()).results;
       const start=month+"-01",md=new Date(start+"T12:00:00Z");md.setUTCMonth(md.getUTCMonth()+1);const end=md.toISOString().slice(0,10);
-      const rows=(await env.DB.prepare("SELECT starts_at FROM appointments WHERE operator_id=? AND starts_at>=? AND starts_at<? AND status='booked'").bind(operatorId,stamp(start,"00:00"),stamp(end,"00:00")).all()).results;
-      const counts={};for(const row of rows){const d=dateOf(row.starts_at);counts[d]=(counts[d]||0)+1}
-      const disabled=[];for(let d=start;d<end;d=plusDays(d,1)){if(isFriday(d)||(d>=tehranDate()&&(counts[d]||0)>=8))disabled.push(d)}
-      return json({month,disabledDates:disabled,fullDates:Object.keys(counts).filter(d=>counts[d]>=8)});
+      const ids=operators.map(x=>x.id),counts={};
+      if(ids.length){const marks=ids.map(()=>"?").join(",");const rows=(await env.DB.prepare("SELECT starts_at,COUNT(*) n FROM appointments WHERE operator_id IN ("+marks+") AND starts_at>=? AND starts_at<? AND status='booked' GROUP BY starts_at").bind(...ids,stamp(start,"00:00"),stamp(end,"00:00")).all()).results;for(const row of rows){const d=dateOf(row.starts_at);counts[d]=(counts[d]||0)+1}}
+      const capacity=operators.length*8,disabled=[];for(let d=start;d<end;d=plusDays(d,1)){if(isFriday(d)||(d>=tehranDate()&&(!capacity||((counts[d]||0)>=capacity))))disabled.push(d)}
+      return json({month,disabledDates:disabled,fullDates:Object.keys(counts).filter(d=>counts[d]>=capacity)});
     }
     if(p==="/api/availability"&&req.method==="GET"){
-      const date=url.searchParams.get("date"),operatorId=url.searchParams.get("operatorId");
-      if(!date||!operatorId)return json({error:"تاریخ و اپراتور الزامی است."},400);
-      const op=await env.DB.prepare("SELECT id,specialty FROM users WHERE id=? AND role='operator' AND active=1").bind(operatorId).first();if(!op)return json({error:"اپراتور معتبر نیست."},404);
-      const occupiedRows=(await env.DB.prepare("SELECT starts_at FROM appointments WHERE operator_id=? AND starts_at>=? AND starts_at<? AND status='booked'").bind(operatorId,stamp(date,"00:00"),stamp(plusDays(date,1),"00:00")).all()).results;
-      const busy=new Set(occupiedRows.map(x=>timeOf(x.starts_at))),slots=[];
-      for(let h=16;h<20;h++)for(let m of [0,30]){const t=String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");slots.push({time:t,available:!isFriday(date)&&!busy.has(t)})}
+      const date=url.searchParams.get("date"),operatorId=url.searchParams.get("operatorId"),serviceId=url.searchParams.get("serviceId");
+      if(!date||!serviceId)return json({error:"تاریخ و خدمت الزامی است."},400);
+      const service=await env.DB.prepare("SELECT specialty FROM services WHERE id=? AND active=1").bind(serviceId).first();if(!service)return json({error:"خدمت معتبر نیست."},400);
+      let operators;
+      if(operatorId){const op=await env.DB.prepare("SELECT id FROM users WHERE id=? AND role='operator' AND active=1 AND specialty=?").bind(operatorId,service.specialty).first();if(!op)return json({error:"اپراتور معتبر نیست."},404);operators=[op]}
+      else operators=(await env.DB.prepare("SELECT id FROM users WHERE role='operator' AND active=1 AND specialty=?").bind(service.specialty).all()).results;
+      const ids=operators.map(x=>x.id),busyByOperator={};
+      if(ids.length){const marks=ids.map(()=>"?").join(",");const rows=(await env.DB.prepare("SELECT operator_id,starts_at FROM appointments WHERE operator_id IN ("+marks+") AND starts_at>=? AND starts_at<? AND status='booked'").bind(...ids,stamp(date,"00:00"),stamp(plusDays(date,1),"00:00")).all()).results;for(const row of rows){(busyByOperator[row.operator_id]??=new Set()).add(timeOf(row.starts_at))}}
+      const slots=[];for(let h=16;h<20;h++)for(let m of [0,30]){const t=String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");slots.push({time:t,available:!isFriday(date)&&operators.some(op=>!busyByOperator[op.id]?.has(t))})}
       return json({date,closed:isFriday(date),slots});
     }
     if(p==="/api/appointments"&&req.method==="GET"){
@@ -169,13 +175,20 @@ async function handle(req,env){
     }
     if(p==="/api/appointments"&&req.method==="POST"){
       if(!["manager","operator"].includes(user.role))return json({error:"مشتری فقط می‌تواند درخواست ثبت یا تغییر نوبت ارسال کند."},403);
-      const b=await bodyOf(req),service=await env.DB.prepare("SELECT * FROM services WHERE id=? AND active=1").bind(b.serviceId).first(),op=await env.DB.prepare("SELECT * FROM users WHERE id=? AND role='operator' AND active=1").bind(user.role==="operator"?user.id:b.operatorId).first();
-      if(!service||!op||op.specialty!==service.specialty)return json({error:"خدمت یا اپراتور معتبر نیست."},400);
+      const b=await bodyOf(req),service=await env.DB.prepare("SELECT * FROM services WHERE id=? AND active=1").bind(b.serviceId).first();
+      if(!service)return json({error:"خدمت معتبر نیست."},400);
       if(!await canSeeCustomer(env,user,b.customerId))return json({error:"دسترسی به پرونده مراجعه‌کننده ندارید."},403);
       const count=Math.max(1,Math.min(30,Number(b.sessionCount)||1)),date=dateOf(b.startsAt),time=timeOf(b.startsAt);
       if(!validSlot(date,time))return json({error:"زمان نوبت باید شنبه تا پنجشنبه بین ۱۶ تا ۲۰ و در بازه نیم‌ساعته باشد."},400);
-      const entries=[];
-      for(let i=0;i<count;i++){const d=plusDays(date,i*service.interval_days);if(!validSlot(d,time))return json({error:"یکی از جلسات با جمعه یا ساعت غیرمجاز تداخل دارد؛ تاریخ آن را جداگانه تنظیم کنید."},400);if(await occupied(env,op.id,d,time))return json({error:"زمان "+d+" ساعت "+time+" قبلاً رزرو شده است."},409);entries.push({id:uid(),date:d})}
+      let candidates;
+      if(user.role==="operator")candidates= [{id:user.id,specialty:service.specialty}];
+      else if(b.operatorId){const chosen=await env.DB.prepare("SELECT id,specialty FROM users WHERE id=? AND role='operator' AND active=1").bind(b.operatorId).first();candidates=chosen?[chosen]:[]}
+      else candidates=(await env.DB.prepare("SELECT id,specialty FROM users WHERE role='operator' AND active=1 AND specialty=? ORDER BY first_name,last_name").bind(service.specialty).all()).results;
+      candidates=candidates.filter(x=>x.specialty===service.specialty);
+      const entriesByCandidate=[];
+      for(const candidate of candidates){const entries=[];let free=true;for(let i=0;i<count;i++){const d=plusDays(date,i*service.interval_days);if(!validSlot(d,time)||await occupied(env,candidate.id,d,time)){free=false;break}entries.push({id:uid(),date:d})}if(free){entriesByCandidate.push({operator:candidate,entries});break}}
+      if(!entriesByCandidate.length)return json({error:"برای این ساعت اپراتور آزادی برای تمام جلسات دوره وجود ندارد. ساعت دیگری انتخاب کنید."},409);
+      const op=entriesByCandidate[0].operator,entries=entriesByCandidate[0].entries
       const stmts=entries.map((x,i)=>env.DB.prepare("INSERT INTO appointments(id,customer_id,operator_id,service_id,starts_at,status,session_number) VALUES(?,?,?,?,?,'booked',?)").bind(x.id,b.customerId,op.id,service.id,stamp(x.date,time),i+1));
       await env.DB.batch(stmts);await audit(env,user.id,"create","appointment",entries[0].id,"sessions="+count);
       return json({ok:true,created:entries.length},201);
