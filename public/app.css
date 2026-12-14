@@ -154,3 +154,6 @@ button svg{flex:none}
 .light .delete-customer{background:#fff0f6;border-color:#e5b4ca;color:#a94e76}
 .light .add-customer-btn{background:linear-gradient(135deg,#f5ebfc,#eadcf6);border-color:#d9c2ed;color:#76539a}
 @media(hover:hover){.btn:hover,.morebtn:hover,.mini-btn:hover,.sms-btn:hover,.switch:hover,.reminder-tab:hover,.cal-day:not(:disabled):hover,.slot:not(:disabled):hover,.cal-head button:hover,.add-customer-btn:hover,.delete-customer:hover{filter:brightness(1.08)}}
+
+/* Keep hidden navigation hidden on the login/setup screens. */
+.bottomnav[hidden]{display:none!important}
