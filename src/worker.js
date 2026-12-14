@@ -150,8 +150,36 @@ async function handle(req,env){
       if(user.role!=="manager")return json({error:"دسترسی ندارید."},403);
       const b=await bodyOf(req),id=userMatch[1];
       if(b.active!==undefined)await env.DB.prepare("UPDATE users SET active=? WHERE id=? AND role<>'manager'").bind(b.active?1:0,id).run();
+      if(b.bookingBlocked!==undefined){
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS customer_booking_blocks(user_id TEXT PRIMARY KEY,blocked INTEGER NOT NULL DEFAULT 0,updated_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
+        await env.DB.prepare("INSERT INTO customer_booking_blocks(user_id,blocked) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET blocked=excluded.blocked,updated_at=CURRENT_TIMESTAMP").bind(id,b.bookingBlocked?1:0).run();
+      }
+      if(b.cancelAllAppointments){
+        const c=await env.DB.prepare("SELECT id FROM customers WHERE user_id=?").bind(id).first();
+        if(c)await env.DB.prepare("UPDATE appointments SET status='cancelled' WHERE customer_id=? AND starts_at>=? AND status IN ('booked','pending')").bind(c.id,stamp(tehranDate(),"00:00")).run();
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS booking_requests(id TEXT PRIMARY KEY,customer_id TEXT NOT NULL,service_id TEXT NOT NULL,operator_id TEXT NOT NULL,starts_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_by TEXT,reviewed_at TEXT)").run();
+        if(c)await env.DB.prepare("UPDATE booking_requests SET status='rejected',reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE customer_id=? AND status='pending'").bind(user.id,c.id).run();
+      }
       if(b.specialty&&["laser","rf","slimming"].includes(b.specialty))await env.DB.prepare("UPDATE users SET specialty=? WHERE id=? AND role='operator'").bind(b.specialty,id).run();
       await audit(env,user.id,"update","user",id,JSON.stringify(b));return json({ok:true});
+    }
+    if(userMatch&&req.method==="DELETE"){
+      if(user.role!=="manager")return json({error:"دسترسی ندارید."},403);
+      const id=userMatch[1],target=await env.DB.prepare("SELECT id,role FROM users WHERE id=? AND role='customer'").bind(id).first();
+      if(!target)return json({error:"حساب مشتری پیدا نشد."},404);
+      const c=await env.DB.prepare("SELECT id FROM customers WHERE user_id=?").bind(id).first();
+      if(c){
+        await env.DB.prepare("DELETE FROM appointment_requests WHERE customer_id=?").bind(c.id).run();
+        await env.DB.prepare("DELETE FROM appointments WHERE customer_id=?").bind(c.id).run();
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS booking_requests(id TEXT PRIMARY KEY,customer_id TEXT NOT NULL,service_id TEXT NOT NULL,operator_id TEXT NOT NULL,starts_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_by TEXT,reviewed_at TEXT)").run();
+        await env.DB.prepare("DELETE FROM booking_requests WHERE customer_id=?").bind(c.id).run();
+        await env.DB.prepare("DELETE FROM customers WHERE id=?").bind(c.id).run();
+      }
+      await env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(id).run();
+      await env.DB.prepare("DELETE FROM customer_booking_blocks WHERE user_id=?").bind(id).run();
+      await env.DB.prepare("DELETE FROM users WHERE id=?").bind(id).run();
+      await audit(env,user.id,"delete","user",id,"customer account and records");
+      return json({ok:true});
     }
     if(p==="/api/customers"&&req.method==="GET"){
       let q="SELECT DISTINCT c.* FROM customers c",a=[];
@@ -230,6 +258,9 @@ async function handle(req,env){
       if(!service)return json({error:"خدمت معتبر نیست."},400);
       let customerId=b.customerId,operatorId=user.id;
       if(user.role==="customer"){
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS customer_booking_blocks(user_id TEXT PRIMARY KEY,blocked INTEGER NOT NULL DEFAULT 0,updated_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
+        const blocked=await env.DB.prepare("SELECT blocked FROM customer_booking_blocks WHERE user_id=?").bind(user.id).first();
+        if(Number(blocked?.blocked||0)===1)return json({error:"امکان رزرو آنلاین برای حساب شما غیرفعال شده است. برای هماهنگی با کلینیک تماس بگیرید."},403);
         const own=await env.DB.prepare("SELECT id FROM customers WHERE user_id=?").bind(user.id).first();
         if(!own)return json({error:"پرونده مشتری به حساب شما متصل نیست."},404);
         customerId=own.id;
@@ -241,6 +272,15 @@ async function handle(req,env){
       if(!validSlot(date,time))return json({error:"زمان نوبت باید شنبه تا پنجشنبه بین ۱۶ تا ۲۰ و در بازه نیم‌ساعته باشد."},400);
       const entries=[];
       for(let i=0;i<count;i++){const d=plusDays(date,i*service.interval_days);if(!validSlot(d,time))return json({error:"یکی از تاریخ‌های جلسات دوره خارج از روزها یا ساعت کاری مجاز است."},400);if(await serviceOccupied(env,service.id,d,time))return json({error:"این ساعت برای این خدمت پر است. ساعت دیگری انتخاب کنید."},409);entries.push({id:uid(),date:d})}
+      if(user.role==="customer"){
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS booking_requests(id TEXT PRIMARY KEY,customer_id TEXT NOT NULL,service_id TEXT NOT NULL,operator_id TEXT NOT NULL,starts_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_by TEXT,reviewed_at TEXT)").run();
+        const pending=await env.DB.prepare("SELECT id FROM booking_requests WHERE customer_id=? AND status='pending'").bind(customerId).first();
+        if(pending)return json({error:"شما یک درخواست رزرو در انتظار بررسی دارید. پس از بررسی مدیر می‌توانید درخواست دیگری ثبت کنید."},409);
+        const id=uid();
+        await env.DB.prepare("INSERT INTO booking_requests(id,customer_id,service_id,operator_id,starts_at,status) VALUES(?,?,?,?,?,'pending')").bind(id,customerId,service.id,operatorId,stamp(date,time)).run();
+        await audit(env,user.id,"request_booking","booking_request",id);
+        return json({ok:true,pending:true,message:"درخواست رزرو شما برای تأیید مدیر ارسال شد."},201);
+      }
       const stmts=entries.map((x,i)=>env.DB.prepare("INSERT INTO appointments(id,customer_id,operator_id,service_id,starts_at,service_slot_key,status,session_number) VALUES(?,?,?,?,?,?,'booked',?)").bind(x.id,customerId,operatorId,service.id,stamp(x.date,time),service.id+"|"+stamp(x.date,time),i+1));
       await env.DB.batch(stmts);await audit(env,user.id,"create","appointment",entries[0].id,"sessions="+count);
       return json({ok:true,created:entries.length},201);
@@ -280,7 +320,10 @@ async function handle(req,env){
     }
     if(p==="/api/requests"&&req.method==="GET"){
       if(user.role!=="manager")return json({error:"دسترسی ندارید."},403);
-      const requests=(await env.DB.prepare("SELECT r.*,c.first_name customer_first,c.last_name customer_last,c.phone,s.name service_name,a.starts_at current_starts_at,u.first_name operator_first,u.last_name operator_last FROM appointment_requests r JOIN customers c ON c.id=r.customer_id JOIN appointments a ON a.id=r.appointment_id JOIN services s ON s.id=a.service_id JOIN users u ON u.id=a.operator_id ORDER BY CASE r.status WHEN 'pending' THEN 0 ELSE 1 END,r.created_at DESC LIMIT 200").all()).results;return json({requests});
+      const requests=(await env.DB.prepare("SELECT r.*,c.first_name customer_first,c.last_name customer_last,c.phone,s.name service_name,a.starts_at current_starts_at,u.first_name operator_first,u.last_name operator_last,'change' kind FROM appointment_requests r JOIN customers c ON c.id=r.customer_id JOIN appointments a ON a.id=r.appointment_id JOIN services s ON s.id=a.service_id JOIN users u ON u.id=a.operator_id").all()).results;
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS booking_requests(id TEXT PRIMARY KEY,customer_id TEXT NOT NULL,service_id TEXT NOT NULL,operator_id TEXT NOT NULL,starts_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_by TEXT,reviewed_at TEXT)").run();
+      const bookings=(await env.DB.prepare("SELECT r.*,c.first_name customer_first,c.last_name customer_last,c.phone,s.name service_name,r.starts_at current_starts_at,u.first_name operator_first,u.last_name operator_last,'booking' kind,'booking' request_type FROM booking_requests r JOIN customers c ON c.id=r.customer_id JOIN services s ON s.id=r.service_id JOIN users u ON u.id=r.operator_id").all()).results;
+      return json({requests:[...requests,...bookings].sort((a,b)=>(a.status==='pending'?0:1)-(b.status==='pending'?0:1)||String(b.created_at).localeCompare(String(a.created_at))).slice(0,200)});
     }
     if(p==="/api/requests"&&req.method==="POST"){
       if(user.role!=="customer")return json({error:"این عملیات فقط برای حساب مشتری است."},403);
@@ -297,15 +340,22 @@ async function handle(req,env){
     const requestMatch=p.match(/^\/api\/requests\/([^/]+)$/);
     if(requestMatch&&req.method==="PATCH"){
       if(user.role!=="manager")return json({error:"دسترسی ندارید."},403);
-      const id=requestMatch[1],b=await bodyOf(req),r=await env.DB.prepare("SELECT * FROM appointment_requests WHERE id=? AND status='pending'").bind(id).first();if(!r)return json({error:"درخواست پیدا نشد یا قبلاً بررسی شده."},404);
-      if(!["approved","rejected"].includes(b.status))return json({error:"وضعیت نامعتبر است."},400);
+      const id=requestMatch[1],b=await bodyOf(req);if(!["approved","rejected"].includes(b.status))return json({error:"وضعیت نامعتبر است."},400);
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS booking_requests(id TEXT PRIMARY KEY,customer_id TEXT NOT NULL,service_id TEXT NOT NULL,operator_id TEXT NOT NULL,starts_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_by TEXT,reviewed_at TEXT)").run();
+      const booking=await env.DB.prepare("SELECT * FROM booking_requests WHERE id=? AND status='pending'").bind(id).first();
+      if(booking){
+        if(b.status==="approved"){
+          const d=dateOf(booking.starts_at),t=timeOf(booking.starts_at);
+          if(!validSlot(d,t)||await serviceOccupied(env,booking.service_id,d,t))return json({error:"این ساعت تا زمان بررسی پر شده است؛ درخواست را رد کنید و از مشتری بخواهید زمان دیگری انتخاب کند."},409);
+          await env.DB.prepare("INSERT INTO appointments(id,customer_id,operator_id,service_id,starts_at,service_slot_key,status,session_number) VALUES(?,?,?,?,?,?,'booked',1)").bind(uid(),booking.customer_id,booking.operator_id,booking.service_id,booking.starts_at,booking.service_id+"|"+booking.starts_at).run();
+        }
+        await env.DB.prepare("UPDATE booking_requests SET status=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?").bind(b.status,user.id,id).run();
+        await audit(env,user.id,"review_booking","booking_request",id,b.status);return json({ok:true});
+      }
+      const r=await env.DB.prepare("SELECT * FROM appointment_requests WHERE id=? AND status='pending'").bind(id).first();if(!r)return json({error:"درخواست پیدا نشد یا قبلاً بررسی شده."},404);
       if(b.status==="approved"){
         if(r.request_type==="cancel")await env.DB.prepare("UPDATE appointments SET status='cancelled' WHERE id=?").bind(r.appointment_id).run();
-        else{
-          const d=dateOf(r.requested_starts_at),t=timeOf(r.requested_starts_at),a=await env.DB.prepare("SELECT * FROM appointments WHERE id=?").bind(r.appointment_id).first();
-          if(!validSlot(d,t)||await serviceOccupied(env,a.service_id,d,t,a.id))return json({error:"این ساعت برای این خدمت دیگر آزاد نیست."},409);
-          await env.DB.prepare("UPDATE appointments SET starts_at=?,service_slot_key=? WHERE id=?").bind(stamp(d,t),a.service_id+"|"+stamp(d,t),a.id).run();
-        }
+        else{const d=dateOf(r.requested_starts_at),t=timeOf(r.requested_starts_at),a=await env.DB.prepare("SELECT * FROM appointments WHERE id=?").bind(r.appointment_id).first();if(!validSlot(d,t)||await serviceOccupied(env,a.service_id,d,t,a.id))return json({error:"این ساعت برای این خدمت دیگر آزاد نیست."},409);await env.DB.prepare("UPDATE appointments SET starts_at=?,service_slot_key=? WHERE id=?").bind(stamp(d,t),a.service_id+"|"+stamp(d,t),a.id).run();}
       }
       await env.DB.prepare("UPDATE appointment_requests SET status=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?").bind(b.status,user.id,id).run();await audit(env,user.id,"review_request","appointment_request",id,b.status);return json({ok:true});
     }
