@@ -110,6 +110,16 @@ async function handle(req,env){
     if(p==="/api/auth/me"&&req.method==="GET")return user?json({user}):json({error:"وارد حساب شوید."},401);
     if(!user)return json({error:"برای ادامه وارد شوید."},401);
 
+    if(p==="/api/account/password"&&req.method==="POST"){
+      const b=await bodyOf(req);
+      if(!b.currentPassword||String(b.newPassword||"").length<12)return json({error:"رمز قبلی و رمز جدید حداقل ۱۲ نویسه‌ای را وارد کنید."},400);
+      const record=await env.DB.prepare("SELECT password_hash,password_salt FROM users WHERE id=?").bind(user.id).first();
+      if(!record||await derive(b.currentPassword,record.password_salt)!==record.password_hash)return json({error:"رمز عبور فعلی صحیح نیست."},403);
+      const salt=uid(),hash=await derive(b.newPassword,salt);
+      await env.DB.prepare("UPDATE users SET password_hash=?,password_salt=? WHERE id=?").bind(hash,salt,user.id).run();
+      await audit(env,user.id,"password_change","user",user.id,"self");
+      return json({ok:true});
+    }
     if(p==="/api/dashboard"&&req.method==="GET"){
       if(user.role==="customer"){
         const c=await env.DB.prepare("SELECT id FROM customers WHERE user_id=?").bind(user.id).first();
@@ -117,7 +127,7 @@ async function handle(req,env){
         return json({user,stats:{today:0,customers:0,pending:0},next});
       }
       const today=tehranDate(),tomorrow=plusDays(today,1);
-      const scope=user.role==="operator"?" AND instr(','||?||',', ','||s.specialty||',')>0":"",args=user.role==="operator"?[stamp(today,"00:00"),stamp(tomorrow,"00:00"),user.specialty]:[stamp(today,"00:00"),stamp(tomorrow,"00:00")];
+      const scope=user.role==="operator"?" AND a.operator_id=? AND instr(','||?||',', ','||s.specialty||',')>0":"",args=user.role==="operator"?[stamp(today,"00:00"),stamp(tomorrow,"00:00"),user.id,user.specialty]:[stamp(today,"00:00"),stamp(tomorrow,"00:00")];
       const q=await env.DB.prepare("SELECT COUNT(*) n FROM appointments a JOIN services s ON s.id=a.service_id WHERE a.status='booked' AND a.starts_at>=? AND a.starts_at<?"+scope).bind(...args).first();
       const customers=user.role==="manager"?await env.DB.prepare("SELECT COUNT(*) n FROM customers").first():await env.DB.prepare("SELECT COUNT(DISTINCT a.customer_id) n FROM appointments a JOIN services s ON s.id=a.service_id WHERE instr(','||?||',', ','||s.specialty||',')>0").bind(user.specialty).first();
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS booking_requests(id TEXT PRIMARY KEY,customer_id TEXT NOT NULL,service_id TEXT NOT NULL,operator_id TEXT NOT NULL,starts_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_by TEXT,reviewed_at TEXT)").run();
@@ -152,6 +162,18 @@ async function handle(req,env){
     if(userMatch&&req.method==="PATCH"){
       if(user.role!=="manager")return json({error:"دسترسی ندارید."},403);
       const b=await bodyOf(req),id=userMatch[1];
+      if(b.firstName!==undefined||b.lastName!==undefined||b.username!==undefined||b.phone!==undefined){
+        const target=await env.DB.prepare("SELECT id,role FROM users WHERE id=?").bind(id).first();
+        if(!target)return json({error:"حساب پیدا نشد."},404);
+        if(target.role!=="operator")return json({error:"ویرایش اطلاعات این حساب از این بخش مجاز نیست."},403);
+        if(b.username!==undefined&&!/^[\\p{L}0-9_.-]{3,32}$/u.test(b.username||""))return json({error:"نام کاربری باید ۳ تا ۳۲ نویسه باشد."},400);
+        await env.DB.prepare("UPDATE users SET first_name=COALESCE(?,first_name),last_name=COALESCE(?,last_name),username=COALESCE(?,username),phone=COALESCE(?,phone) WHERE id=? AND role='operator'").bind(b.firstName?.trim()||null,b.lastName?.trim()||null,b.username?.trim()||null,b.phone?.trim()||null,id).run();
+      }
+      if(b.newPassword!==undefined){
+        if(String(b.newPassword).length<12)return json({error:"رمز جدید باید حداقل ۱۲ نویسه باشد."},400);
+        const salt=uid(),hash=await derive(b.newPassword,salt);
+        await env.DB.prepare("UPDATE users SET password_hash=?,password_salt=? WHERE id=? AND role='operator'").bind(hash,salt,id).run();
+      }
       if(b.active!==undefined)await env.DB.prepare("UPDATE users SET active=? WHERE id=? AND role<>'manager'").bind(b.active?1:0,id).run();
       if(b.bookingBlocked!==undefined){
         await env.DB.prepare("CREATE TABLE IF NOT EXISTS customer_booking_blocks(user_id TEXT PRIMARY KEY,blocked INTEGER NOT NULL DEFAULT 0,updated_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
@@ -262,7 +284,7 @@ async function handle(req,env){
       const from=url.searchParams.get("from"),to=url.searchParams.get("to");
       if(from){q+=" AND a.starts_at>=?";a.push(from)}
       if(to){q+=" AND a.starts_at<?";a.push(to)}
-      if(user.role==="operator"){q+=" AND instr(','||?||',', ','||s.specialty||',')>0";a.push(user.specialty)}
+      if(user.role==="operator"){q+=" AND a.operator_id=? AND instr(','||?||',', ','||s.specialty||',')>0";a.push(user.id,user.specialty)}
       if(user.role==="customer"){q+=" AND a.customer_id IN (SELECT id FROM customers WHERE user_id=?)";a.push(user.id)}
       const status=url.searchParams.get("status");if(status){q+=" AND a.status=?";a.push(status)}
       const customerId=url.searchParams.get("customerId");if(customerId&&user.role!=="customer"){q+=" AND a.customer_id=?";a.push(customerId)}
