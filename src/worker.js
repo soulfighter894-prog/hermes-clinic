@@ -358,8 +358,8 @@ async function handle(req,env){
       const targetKeys=new Set();
       for(const item of updates){
         const key=stamp(item.date,item.time);if(targetKeys.has(key))return json({error:"زمان‌بندی جدید باعث تداخل بین نوبت‌های همین دوره می‌شود. زمان دیگری انتخاب کنید."},409);targetKeys.add(key);
-        const occupied=(await env.DB.prepare("SELECT a.id,c.first_name,c.last_name FROM appointments a JOIN customers c ON c.id=a.customer_id WHERE a.service_id=? AND a.starts_at=? AND a.status='booked'").bind(a.service_id,key).all()).results.find(x=>!movingIds.has(x.id));
-        if(occupied)return json({error:"زمان انتخابی با نوبت مراجعه‌کننده دیگری تداخل دارد.",conflict:{customerName:(occupied.first_name+" "+occupied.last_name).trim(),startsAt:key}},409);
+        const occupied=(await env.DB.prepare("SELECT a.id,c.first_name,c.last_name FROM appointments a LEFT JOIN customers c ON c.id=a.customer_id WHERE a.service_id=? AND a.starts_at=? AND a.status='booked'").bind(a.service_id,key).all()).results.find(x=>!movingIds.has(x.id));
+        if(occupied)return json({error:"زمان انتخابی با نوبت مراجعه‌کننده دیگری تداخل دارد.",conflict:{customerName:(occupied.first_name||occupied.last_name?((occupied.first_name||"")+" "+(occupied.last_name||"")).trim():"مراجعه‌کننده دیگر"),startsAt:key}},409);
       }
       const stmts=updates.map(x=>env.DB.prepare("UPDATE appointments SET starts_at=?,operator_id=?,service_slot_key=? WHERE id=?").bind(stamp(x.date,x.time),x.op,a.service_id+"|"+stamp(x.date,x.time),x.id));await env.DB.batch(stmts);await audit(env,user.id,"reschedule","appointment",id,b.futureMode||"fixed");return json({ok:true,updated:updates.length});
     }
