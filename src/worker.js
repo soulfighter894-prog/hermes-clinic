@@ -170,8 +170,12 @@ async function handle(req,env){
       if(user.role!=="manager")return json({error:"دسترسی ندارید."},403);
       const id=userMatch[1],target=await env.DB.prepare("SELECT id,role FROM users WHERE id=? AND role='customer'").bind(id).first();
       if(!target)return json({error:"حساب مشتری پیدا نشد."},404);
-      const c=await env.DB.prepare("SELECT id FROM customers WHERE user_id=?").bind(id).first();
+      const c=await env.DB.prepare("SELECT id,first_name,last_name FROM customers WHERE user_id=?").bind(id).first();
+      let total=0,upcoming=0;
       if(c){
+        const history=await env.DB.prepare("SELECT COUNT(*) total,SUM(CASE WHEN starts_at>=datetime('now') AND status IN ('booked','pending') THEN 1 ELSE 0 END) upcoming FROM appointments WHERE customer_id=?").bind(c.id).first();
+        total=Number(history?.total||0);upcoming=Number(history?.upcoming||0);
+        if(total&&!url.searchParams.get("force"))return json({error:"این حساب سابقه خدمات دارد.",history:{total,upcoming,customerName:c.first_name+" "+c.last_name}},409);
         await env.DB.prepare("DELETE FROM appointment_requests WHERE customer_id=?").bind(c.id).run();
         await env.DB.prepare("DELETE FROM appointments WHERE customer_id=?").bind(c.id).run();
         await env.DB.prepare("CREATE TABLE IF NOT EXISTS booking_requests(id TEXT PRIMARY KEY,customer_id TEXT NOT NULL,service_id TEXT NOT NULL,operator_id TEXT NOT NULL,starts_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_by TEXT,reviewed_at TEXT)").run();
@@ -182,8 +186,8 @@ async function handle(req,env){
       await env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(id).run();
       await env.DB.prepare("DELETE FROM customer_booking_blocks WHERE user_id=?").bind(id).run();
       await env.DB.prepare("DELETE FROM users WHERE id=?").bind(id).run();
-      await audit(env,user.id,"delete","user",id,"customer account and records");
-      return json({ok:true});
+      await audit(env,user.id,"delete","user",id,"customer account and records; appointments="+total);
+      return json({ok:true,deletedAppointments:total});
     }
     if(p==="/api/customers"&&req.method==="GET"){
       let q="SELECT DISTINCT c.* FROM customers c",a=[];
@@ -211,13 +215,21 @@ async function handle(req,env){
       if(user.role!=="manager")return json({error:"فقط مدیر می‌تواند مراجعه‌کننده را حذف کند."},403);
       const customer=await env.DB.prepare("SELECT id,user_id,first_name,last_name FROM customers WHERE id=?").bind(customerMatch[1]).first();
       if(!customer)return json({error:"مراجعه‌کننده پیدا نشد."},404);
-      const appointments=await env.DB.prepare("SELECT COUNT(*) AS total FROM appointments WHERE customer_id=?").bind(customer.id).first();
-      if(Number(appointments?.total||0)>0)return json({error:"این مراجعه‌کننده سابقه نوبت دارد و برای حفظ سوابق، حذف نمی‌شود."},409);
-      await audit(env,user.id,"delete","customer",customer.id,customer.first_name+" "+customer.last_name);
-      const statements=[env.DB.prepare("DELETE FROM customers WHERE id=?").bind(customer.id)];
-      if(customer.user_id)statements.push(env.DB.prepare("DELETE FROM users WHERE id=? AND role='customer'").bind(customer.user_id));
-      await env.DB.batch(statements);
-      return json({ok:true});
+      const history=await env.DB.prepare("SELECT COUNT(*) total,SUM(CASE WHEN starts_at>=datetime('now') AND status IN ('booked','pending') THEN 1 ELSE 0 END) upcoming FROM appointments WHERE customer_id=?").bind(customer.id).first();
+      const total=Number(history?.total||0),upcoming=Number(history?.upcoming||0);
+      if(total&&!url.searchParams.get("force"))return json({error:"این مراجعه‌کننده سابقه خدمات دارد.",history:{total,upcoming}},409);
+      await audit(env,user.id,"delete","customer",customer.id,customer.first_name+" "+customer.last_name+"; appointments="+total);
+      await env.DB.prepare("DELETE FROM appointment_requests WHERE customer_id=?").bind(customer.id).run();
+      await env.DB.prepare("DELETE FROM appointments WHERE customer_id=?").bind(customer.id).run();
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS booking_requests(id TEXT PRIMARY KEY,customer_id TEXT NOT NULL,service_id TEXT NOT NULL,operator_id TEXT NOT NULL,starts_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_by TEXT,reviewed_at TEXT)").run();
+      await env.DB.prepare("DELETE FROM booking_requests WHERE customer_id=?").bind(customer.id).run();
+      if(customer.user_id){
+        await env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(customer.user_id).run();
+        await env.DB.prepare("DELETE FROM customer_booking_blocks WHERE user_id=?").bind(customer.user_id).run();
+        await env.DB.prepare("DELETE FROM users WHERE id=? AND role='customer'").bind(customer.user_id).run();
+      }
+      await env.DB.prepare("DELETE FROM customers WHERE id=?").bind(customer.id).run();
+      return json({ok:true,deletedAppointments:total});
     }
     if(customerMatch&&req.method==="PATCH"){
       if(user.role!=="manager")return json({error:"دسترسی ندارید."},403);
