@@ -117,9 +117,9 @@ async function handle(req,env){
         return json({user,stats:{today:0,customers:0,pending:0},next});
       }
       const today=tehranDate(),tomorrow=plusDays(today,1);
-      const scope=user.role==="operator"?" AND s.specialty=?":"",args=user.role==="operator"?[stamp(today,"00:00"),stamp(tomorrow,"00:00"),user.specialty]:[stamp(today,"00:00"),stamp(tomorrow,"00:00")];
+      const scope=user.role==="operator"?" AND instr(','||?||',', ','||s.specialty||',')>0":"",args=user.role==="operator"?[stamp(today,"00:00"),stamp(tomorrow,"00:00"),user.specialty]:[stamp(today,"00:00"),stamp(tomorrow,"00:00")];
       const q=await env.DB.prepare("SELECT COUNT(*) n FROM appointments a JOIN services s ON s.id=a.service_id WHERE a.status='booked' AND a.starts_at>=? AND a.starts_at<?"+scope).bind(...args).first();
-      const customers=user.role==="manager"?await env.DB.prepare("SELECT COUNT(*) n FROM customers").first():await env.DB.prepare("SELECT COUNT(DISTINCT a.customer_id) n FROM appointments a JOIN services s ON s.id=a.service_id WHERE s.specialty=?").bind(user.specialty).first();
+      const customers=user.role==="manager"?await env.DB.prepare("SELECT COUNT(*) n FROM customers").first():await env.DB.prepare("SELECT COUNT(DISTINCT a.customer_id) n FROM appointments a JOIN services s ON s.id=a.service_id WHERE instr(','||?||',', ','||s.specialty||',')>0").bind(user.specialty).first();
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS booking_requests(id TEXT PRIMARY KEY,customer_id TEXT NOT NULL,service_id TEXT NOT NULL,operator_id TEXT NOT NULL,starts_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_by TEXT,reviewed_at TEXT)").run();
       const pending=user.role==="manager"?await env.DB.prepare("SELECT (SELECT COUNT(*) FROM appointment_requests WHERE status='pending')+(SELECT COUNT(*) FROM booking_requests WHERE status='pending') n").first():{n:0};
       return json({user,stats:{today:q.n,customers:customers.n,pending:pending.n}});
@@ -128,7 +128,7 @@ async function handle(req,env){
     if(p==="/api/operators"&&req.method==="GET"){
       const specialty=url.searchParams.get("specialty");
       let q="SELECT id,first_name,last_name,specialty FROM users WHERE role='operator' AND active=1",a=[];
-      if(specialty){q+=" AND specialty=?";a.push(specialty)}
+      if(specialty){q+=" AND instr(','||specialty||',', ','||?||',')>0";a.push(specialty)}
       return json({operators:(await env.DB.prepare(q+" ORDER BY first_name").bind(...a).all()).results});
     }
     if(p==="/api/users"&&req.method==="GET"){
@@ -140,9 +140,10 @@ async function handle(req,env){
       if(user.role!=="manager")return json({error:"فقط مدیر می‌تواند حساب بسازد."},403);
       const b=await bodyOf(req);
       if(!["manager","operator","customer"].includes(b.role)||!b.firstName?.trim()||!b.lastName?.trim()||!/^[\p{L}0-9_.-]{3,32}$/u.test(b.username||"")||(b.password||"").length<12)return json({error:"اطلاعات حساب کامل نیست؛ رمز باید حداقل ۱۲ نویسه باشد."},400);
-      if(b.role==="operator"&&!["laser","rf","slimming"].includes(b.specialty))return json({error:"تخصص اپراتور را انتخاب کنید."},400);
+      const specialties=Array.isArray(b.specialties)?[...new Set(b.specialties.filter(x=>["laser","rf","slimming"].includes(x)))]: (["laser","rf","slimming"].includes(b.specialty)?[b.specialty]:[]);
+      if(b.role==="operator"&&!specialties.length)return json({error:"حداقل یک خدمت برای اپراتور انتخاب کنید."},400);
       const id=uid(),salt=uid(),hash=await derive(b.password,salt);
-      await env.DB.prepare("INSERT INTO users(id,first_name,last_name,username,phone,password_hash,password_salt,role,specialty) VALUES(?,?,?,?,?,?,?,?,?)").bind(id,b.firstName.trim(),b.lastName.trim(),b.username,b.phone||null,hash,salt,b.role,b.role==="operator"?b.specialty:null).run();
+      await env.DB.prepare("INSERT INTO users(id,first_name,last_name,username,phone,password_hash,password_salt,role,specialty) VALUES(?,?,?,?,?,?,?,?,?)").bind(id,b.firstName.trim(),b.lastName.trim(),b.username,b.phone||null,hash,salt,b.role,b.role==="operator"?specialties.join(","):null).run();
       if(b.role==="customer")await env.DB.prepare("INSERT INTO customers(id,user_id,first_name,last_name,phone) VALUES(?,?,?,?,?)").bind(uid(),id,b.firstName.trim(),b.lastName.trim(),b.phone||"").run();
       await audit(env,user.id,"create","user",id,b.role);
       return json({ok:true,id},201);
@@ -163,7 +164,7 @@ async function handle(req,env){
         await env.DB.prepare("CREATE TABLE IF NOT EXISTS booking_requests(id TEXT PRIMARY KEY,customer_id TEXT NOT NULL,service_id TEXT NOT NULL,operator_id TEXT NOT NULL,starts_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_by TEXT,reviewed_at TEXT)").run();
         if(c)await env.DB.prepare("UPDATE booking_requests SET status='rejected',reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE customer_id=? AND status='pending'").bind(user.id,c.id).run();
       }
-      if(b.specialty&&["laser","rf","slimming"].includes(b.specialty))await env.DB.prepare("UPDATE users SET specialty=? WHERE id=? AND role='operator'").bind(b.specialty,id).run();
+      if(Array.isArray(b.specialties)){const specialties=[...new Set(b.specialties.filter(x=>["laser","rf","slimming"].includes(x)))];if(!specialties.length)return json({error:"حداقل یک خدمت انتخاب کنید."},400);await env.DB.prepare("UPDATE users SET specialty=? WHERE id=? AND role='operator'").bind(specialties.join(","),id).run();}
       await audit(env,user.id,"update","user",id,JSON.stringify(b));return json({ok:true});
     }
     if(userMatch&&req.method==="DELETE"){
@@ -191,7 +192,7 @@ async function handle(req,env){
     }
     if(p==="/api/customers"&&req.method==="GET"){
       let q="SELECT DISTINCT c.* FROM customers c",a=[];
-      if(user.role==="operator"){q+=" JOIN appointments a ON a.customer_id=c.id JOIN services s ON s.id=a.service_id WHERE s.specialty=?";a.push(user.specialty)}
+      if(user.role==="operator")return json({error:"دسترسی ندارید."},403);
       else if(user.role==="customer"){q+=" WHERE c.user_id=?";a.push(user.id)}
       else q+=" WHERE 1=1";
       const search=url.searchParams.get("q");if(search){q+=" AND (c.first_name LIKE ? OR c.last_name LIKE ? OR c.phone LIKE ?)";a.push("%"+search+"%","%"+search+"%","%"+search+"%")}
@@ -261,7 +262,7 @@ async function handle(req,env){
       const from=url.searchParams.get("from"),to=url.searchParams.get("to");
       if(from){q+=" AND a.starts_at>=?";a.push(from)}
       if(to){q+=" AND a.starts_at<?";a.push(to)}
-      if(user.role==="operator"){q+=" AND s.specialty=?";a.push(user.specialty)}
+      if(user.role==="operator"){q+=" AND instr(','||?||',', ','||s.specialty||',')>0";a.push(user.specialty)}
       if(user.role==="customer"){q+=" AND a.customer_id IN (SELECT id FROM customers WHERE user_id=?)";a.push(user.id)}
       const status=url.searchParams.get("status");if(status){q+=" AND a.status=?";a.push(status)}
       const customerId=url.searchParams.get("customerId");if(customerId&&user.role!=="customer"){q+=" AND a.customer_id=?";a.push(customerId)}
@@ -280,7 +281,7 @@ async function handle(req,env){
         const own=await env.DB.prepare("SELECT id FROM customers WHERE user_id=?").bind(user.id).first();
         if(!own)return json({error:"پرونده مشتری به حساب شما متصل نیست."},404);
         customerId=own.id;
-        const assigned=await env.DB.prepare("SELECT id FROM users WHERE role='operator' AND active=1 AND specialty=? ORDER BY created_at,id LIMIT 1").bind(service.specialty).first();
+        const assigned=await env.DB.prepare("SELECT id FROM users WHERE role='operator' AND active=1 AND instr(','||specialty||',', ','||?||',')>0 ORDER BY created_at,id LIMIT 1").bind(service.specialty).first();
         if(assigned)operatorId=assigned.id;
         else {const manager=await env.DB.prepare("SELECT id FROM users WHERE role='manager' AND active=1 ORDER BY created_at LIMIT 1").first();if(!manager)return json({error:"در حال حاضر امکان ثبت نوبت وجود ندارد."},503);operatorId=manager.id;}
       }else if(!await canSeeCustomer(env,user,customerId))return json({error:"دسترسی به پرونده مراجعه‌کننده ندارید."},403);
@@ -306,7 +307,7 @@ async function handle(req,env){
       const id=appointmentMatch[1],a=await env.DB.prepare("SELECT * FROM appointments WHERE id=?").bind(id).first();if(!a)return json({error:"نوبت پیدا نشد."},404);
       if(user.role==="operator"){
         const ownedService=await env.DB.prepare("SELECT specialty FROM services WHERE id=?").bind(a.service_id).first();
-        if(!ownedService||ownedService.specialty!==user.specialty)return json({error:"دسترسی ندارید."},403);
+        if(!ownedService||!String(user.specialty||"").split(",").includes(ownedService.specialty))return json({error:"دسترسی ندارید."},403);
         if(a.status!=="booked")return json({error:"فقط نوبت رزروشده قابل تغییر وضعیت است."},409);
         const b=await bodyOf(req);if(!["completed","no_show"].includes(b.status))return json({error:"وضعیت نامعتبر است."},400);
         await env.DB.prepare("UPDATE appointments SET status=? WHERE id=?").bind(b.status,id).run();await audit(env,user.id,"status","appointment",id,b.status);return json({ok:true});
@@ -383,9 +384,9 @@ async function handle(req,env){
       await env.DB.prepare("UPDATE appointment_requests SET status=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?").bind(b.status,user.id,id).run();await audit(env,user.id,"review_request","appointment_request",id,b.status);return json({ok:true});
     }
     if((p==="/api/reminders/today"||p==="/api/reminders/tomorrow")&&req.method==="GET"){
-      if(user.role==="customer")return json({appointments:[]});
+      if(user.role==="customer"||user.role==="operator")return json({error:"دسترسی ندارید."},403);
       const day=p.endsWith("/today")?tehranDate():plusDays(tehranDate(),1);
-      const scope=user.role==="operator"?" AND s.specialty=?":"";
+      const scope=user.role==="operator"?" AND instr(','||?||',', ','||s.specialty||',')>0":"";
       const query="SELECT a.*,c.first_name customer_first,c.last_name customer_last,c.phone customer_phone,s.name service_name,u.first_name operator_first,u.last_name operator_last FROM appointments a JOIN customers c ON c.id=a.customer_id JOIN services s ON s.id=a.service_id LEFT JOIN users u ON u.id=a.operator_id WHERE a.status='booked' AND substr(a.starts_at,1,10)=?"+scope+" ORDER BY a.starts_at";
       const statement=env.DB.prepare(query);
       const appointments=(await (scope?statement.bind(day,user.specialty):statement.bind(day)).all()).results;
