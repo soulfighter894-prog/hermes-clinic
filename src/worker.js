@@ -64,7 +64,7 @@ async function canSeeCustomer(env,user,customerId){
 async function handle(req,env){
   const url=new URL(req.url),p=url.pathname;
   if(!p.startsWith("/api/"))return env.ASSETS.fetch(req);
-  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:{"access-control-allow-origin":url.origin,"access-control-allow-credentials":"true","access-control-allow-headers":"content-type","access-control-allow-methods":"GET,POST,PATCH,PUT,OPTIONS"}});
+  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:{"access-control-allow-origin":url.origin,"access-control-allow-credentials":"true","access-control-allow-headers":"content-type","access-control-allow-methods":"GET,POST,PATCH,PUT,DELETE,OPTIONS"}});
   try{
     if(p==="/api/setup/status"&&req.method==="GET"){
       const row=await env.DB.prepare("SELECT COUNT(*) n FROM users WHERE role='manager'").first();return json({available:Number(row?.n||0)===0});
@@ -123,7 +123,7 @@ async function handle(req,env){
     if(p==="/api/dashboard"&&req.method==="GET"){
       if(user.role==="customer"){
         const c=await env.DB.prepare("SELECT id FROM customers WHERE user_id=?").bind(user.id).first();
-        const next=c?await env.DB.prepare("SELECT a.*,s.name service_name,u.first_name operator_first,u.last_name operator_last FROM appointments a JOIN services s ON s.id=a.service_id JOIN users u ON u.id=a.operator_id WHERE a.customer_id=? AND a.status='booked' AND a.starts_at>=? ORDER BY a.starts_at LIMIT 1").bind(c.id,stamp(tehranDate(),"00:00")).first():null;
+        const next=c?await env.DB.prepare("SELECT a.*,s.name service_name,u.first_name operator_first,u.last_name operator_last FROM appointments a JOIN services s ON s.id=a.service_id LEFT JOIN users u ON u.id=a.operator_id WHERE a.customer_id=? AND a.status='booked' AND a.starts_at>=? ORDER BY a.starts_at LIMIT 1").bind(c.id,stamp(tehranDate(),"00:00")).first():null;
         return json({user,stats:{today:0,customers:0,pending:0},next});
       }
       const today=tehranDate(),tomorrow=plusDays(today,1);
@@ -191,7 +191,16 @@ async function handle(req,env){
     }
     if(userMatch&&req.method==="DELETE"){
       if(user.role!=="manager")return json({error:"دسترسی ندارید."},403);
-      const id=userMatch[1],target=await env.DB.prepare("SELECT id,role FROM users WHERE id=? AND role='customer'").bind(id).first();
+      const id=userMatch[1],operator=await env.DB.prepare("SELECT id,role,first_name,last_name FROM users WHERE id=? AND role='operator'").bind(id).first();
+      if(operator){
+        await env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(id).run();
+        await env.DB.prepare("UPDATE booking_requests SET status='rejected',reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE operator_id=? AND status='pending'").bind(user.id,id).run();
+        // Keep appointment rows as history; LEFT JOINs allow them to remain visible after account deletion.
+        await env.DB.prepare("DELETE FROM users WHERE id=? AND role='operator'").bind(id).run();
+        await audit(env,user.id,"delete","user",id,"operator account; appointment history preserved");
+        return json({ok:true,message:"حساب اپراتور حذف شد؛ سوابق نوبت‌ها حفظ شدند."});
+      }
+      const target=await env.DB.prepare("SELECT id,role FROM users WHERE id=? AND role='customer'").bind(id).first();
       if(!target)return json({error:"حساب مشتری پیدا نشد."},404);
       const c=await env.DB.prepare("SELECT id,first_name,last_name FROM customers WHERE user_id=?").bind(id).first();
       let total=0,upcoming=0;
@@ -280,7 +289,7 @@ async function handle(req,env){
       return json({date,closed:isFriday(date),slots});
     }
     if(p==="/api/appointments"&&req.method==="GET"){
-      let q="SELECT a.*,c.first_name customer_first,c.last_name customer_last,c.phone customer_phone,s.name service_name,s.specialty,u.first_name operator_first,u.last_name operator_last FROM appointments a JOIN customers c ON c.id=a.customer_id JOIN services s ON s.id=a.service_id JOIN users u ON u.id=a.operator_id WHERE a.status<>'cancelled'",a=[];
+      let q="SELECT a.*,c.first_name customer_first,c.last_name customer_last,c.phone customer_phone,s.name service_name,s.specialty,u.first_name operator_first,u.last_name operator_last FROM appointments a JOIN customers c ON c.id=a.customer_id JOIN services s ON s.id=a.service_id LEFT JOIN users u ON u.id=a.operator_id WHERE a.status<>'cancelled'",a=[];
       const from=url.searchParams.get("from"),to=url.searchParams.get("to");
       if(from){q+=" AND a.starts_at>=?";a.push(from)}
       if(to){q+=" AND a.starts_at<?";a.push(to)}
@@ -375,7 +384,7 @@ async function handle(req,env){
     }
     if(p==="/api/requests"&&req.method==="GET"){
       if(user.role!=="manager")return json({error:"دسترسی ندارید."},403);
-      const requests=(await env.DB.prepare("SELECT r.*,c.first_name customer_first,c.last_name customer_last,c.phone,s.name service_name,a.starts_at current_starts_at,u.first_name operator_first,u.last_name operator_last,'change' kind FROM appointment_requests r JOIN customers c ON c.id=r.customer_id JOIN appointments a ON a.id=r.appointment_id JOIN services s ON s.id=a.service_id JOIN users u ON u.id=a.operator_id").all()).results;
+      const requests=(await env.DB.prepare("SELECT r.*,c.first_name customer_first,c.last_name customer_last,c.phone,s.name service_name,a.starts_at current_starts_at,u.first_name operator_first,u.last_name operator_last,'change' kind FROM appointment_requests r JOIN customers c ON c.id=r.customer_id JOIN appointments a ON a.id=r.appointment_id JOIN services s ON s.id=a.service_id LEFT JOIN users u ON u.id=a.operator_id").all()).results;
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS booking_requests(id TEXT PRIMARY KEY,customer_id TEXT NOT NULL,service_id TEXT NOT NULL,operator_id TEXT NOT NULL,starts_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_by TEXT,reviewed_at TEXT)").run();
       const bookings=(await env.DB.prepare("SELECT r.*,c.first_name customer_first,c.last_name customer_last,c.phone,s.name service_name,r.starts_at current_starts_at,u.first_name operator_first,u.last_name operator_last,'booking' kind,'booking' request_type FROM booking_requests r JOIN customers c ON c.id=r.customer_id JOIN services s ON s.id=r.service_id JOIN users u ON u.id=r.operator_id").all()).results;
       return json({requests:[...requests,...bookings].sort((a,b)=>(a.status==='pending'?0:1)-(b.status==='pending'?0:1)||String(b.created_at).localeCompare(String(a.created_at))).slice(0,200)});
@@ -418,7 +427,7 @@ async function handle(req,env){
       if(user.role==="customer"||user.role==="operator")return json({error:"دسترسی ندارید."},403);
       const day=p.endsWith("/today")?tehranDate():plusDays(tehranDate(),1);
       const scope=user.role==="operator"?" AND instr(','||?||',', ','||s.specialty||',')>0":"";
-      const query="SELECT a.*,c.first_name customer_first,c.last_name customer_last,c.phone customer_phone,s.name service_name,u.first_name operator_first,u.last_name operator_last FROM appointments a JOIN customers c ON c.id=a.customer_id JOIN services s ON s.id=a.service_id LEFT JOIN users u ON u.id=a.operator_id WHERE a.status='booked' AND substr(a.starts_at,1,10)=?"+scope+" ORDER BY a.starts_at";
+      const query="SELECT a.*,c.first_name customer_first,c.last_name customer_last,c.phone customer_phone,s.name service_name,u.first_name operator_first,u.last_name operator_last FROM appointments a JOIN customers c ON c.id=a.customer_id JOIN services s ON s.id=a.service_id LEFT LEFT JOIN users u ON u.id=a.operator_id WHERE a.status='booked' AND substr(a.starts_at,1,10)=?"+scope+" ORDER BY a.starts_at";
       const statement=env.DB.prepare(query);
       const appointments=(await (scope?statement.bind(day,user.specialty):statement.bind(day)).all()).results;
       return json({appointments,date:day});
