@@ -127,7 +127,7 @@ async function handle(req,env){
         return json({user,stats:{today:0,customers:0,pending:0},next});
       }
       const today=tehranDate(),tomorrow=plusDays(today,1);
-      const scope=user.role==="operator"?" AND a.operator_id=? AND instr(','||?||',', ','||s.specialty||',')>0":"",args=user.role==="operator"?[stamp(today,"00:00"),stamp(tomorrow,"00:00"),user.id,user.specialty]:[stamp(today,"00:00"),stamp(tomorrow,"00:00")];
+      const scope=user.role==="operator"?" AND instr(','||?||',', ','||s.specialty||',')>0":"",args=user.role==="operator"?[stamp(today,"00:00"),stamp(tomorrow,"00:00"),user.specialty]:[stamp(today,"00:00"),stamp(tomorrow,"00:00")];
       const q=await env.DB.prepare("SELECT COUNT(*) n FROM appointments a JOIN services s ON s.id=a.service_id WHERE a.status='booked' AND a.starts_at>=? AND a.starts_at<?"+scope).bind(...args).first();
       const customers=user.role==="manager"?await env.DB.prepare("SELECT COUNT(*) n FROM customers").first():await env.DB.prepare("SELECT COUNT(DISTINCT a.customer_id) n FROM appointments a JOIN services s ON s.id=a.service_id WHERE instr(','||?||',', ','||s.specialty||',')>0").bind(user.specialty).first();
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS booking_requests(id TEXT PRIMARY KEY,customer_id TEXT NOT NULL,service_id TEXT NOT NULL,operator_id TEXT NOT NULL,starts_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_by TEXT,reviewed_at TEXT)").run();
@@ -284,7 +284,7 @@ async function handle(req,env){
       const from=url.searchParams.get("from"),to=url.searchParams.get("to");
       if(from){q+=" AND a.starts_at>=?";a.push(from)}
       if(to){q+=" AND a.starts_at<?";a.push(to)}
-      if(user.role==="operator"){q+=" AND a.operator_id=? AND instr(','||?||',', ','||s.specialty||',')>0";a.push(user.id,user.specialty)}
+      if(user.role==="operator"){q+=" AND a.operator_id=? AND instr(','||?||',', ','||s.specialty||',')>0";a.push(user.specialty)}
       if(user.role==="customer"){q+=" AND a.customer_id IN (SELECT id FROM customers WHERE user_id=?)";a.push(user.id)}
       const status=url.searchParams.get("status");if(status){q+=" AND a.status=?";a.push(status)}
       const customerId=url.searchParams.get("customerId");if(customerId&&user.role!=="customer"){q+=" AND a.customer_id=?";a.push(customerId)}
