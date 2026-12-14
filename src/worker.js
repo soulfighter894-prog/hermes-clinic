@@ -175,6 +175,18 @@ async function handle(req,env){
       await audit(env,user.id,"create","customer",id);return json({ok:true,id},201);
     }
     const customerMatch=p.match(/^\/api\/customers\/([^/]+)$/);
+    if(customerMatch&&req.method==="DELETE"){
+      if(user.role!=="manager")return json({error:"فقط مدیر می‌تواند مراجعه‌کننده را حذف کند."},403);
+      const customer=await env.DB.prepare("SELECT id,user_id,first_name,last_name FROM customers WHERE id=?").bind(customerMatch[1]).first();
+      if(!customer)return json({error:"مراجعه‌کننده پیدا نشد."},404);
+      const appointments=await env.DB.prepare("SELECT COUNT(*) AS total FROM appointments WHERE customer_id=?").bind(customer.id).first();
+      if(Number(appointments?.total||0)>0)return json({error:"این مراجعه‌کننده سابقه نوبت دارد و برای حفظ سوابق، حذف نمی‌شود."},409);
+      await audit(env,user.id,"delete","customer",customer.id,customer.first_name+" "+customer.last_name);
+      const statements=[env.DB.prepare("DELETE FROM customers WHERE id=?").bind(customer.id)];
+      if(customer.user_id)statements.push(env.DB.prepare("DELETE FROM users WHERE id=? AND role='customer'").bind(customer.user_id));
+      await env.DB.batch(statements);
+      return json({ok:true});
+    }
     if(customerMatch&&req.method==="PATCH"){
       if(user.role!=="manager")return json({error:"دسترسی ندارید."},403);
       const b=await bodyOf(req);await env.DB.prepare("UPDATE customers SET first_name=COALESCE(?,first_name),last_name=COALESCE(?,last_name),phone=COALESCE(?,phone),notes=COALESCE(?,notes) WHERE id=?").bind(b.firstName||null,b.lastName||null,b.phone||null,b.notes??null,customerMatch[1]).run();return json({ok:true});
