@@ -120,7 +120,8 @@ async function handle(req,env){
       const scope=user.role==="operator"?" AND s.specialty=?":"",args=user.role==="operator"?[stamp(today,"00:00"),stamp(tomorrow,"00:00"),user.specialty]:[stamp(today,"00:00"),stamp(tomorrow,"00:00")];
       const q=await env.DB.prepare("SELECT COUNT(*) n FROM appointments a JOIN services s ON s.id=a.service_id WHERE a.status='booked' AND a.starts_at>=? AND a.starts_at<?"+scope).bind(...args).first();
       const customers=user.role==="manager"?await env.DB.prepare("SELECT COUNT(*) n FROM customers").first():await env.DB.prepare("SELECT COUNT(DISTINCT a.customer_id) n FROM appointments a JOIN services s ON s.id=a.service_id WHERE s.specialty=?").bind(user.specialty).first();
-      const pending=user.role==="manager"?await env.DB.prepare("SELECT COUNT(*) n FROM appointment_requests WHERE status='pending'").first():{n:0};
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS booking_requests(id TEXT PRIMARY KEY,customer_id TEXT NOT NULL,service_id TEXT NOT NULL,operator_id TEXT NOT NULL,starts_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_by TEXT,reviewed_at TEXT)").run();
+      const pending=user.role==="manager"?await env.DB.prepare("SELECT (SELECT COUNT(*) FROM appointment_requests WHERE status='pending')+(SELECT COUNT(*) FROM booking_requests WHERE status='pending') n").first():{n:0};
       return json({user,stats:{today:q.n,customers:customers.n,pending:pending.n}});
     }
     if(p==="/api/services"&&req.method==="GET")return json({services:(await env.DB.prepare("SELECT * FROM services WHERE active=1 ORDER BY name").all()).results});
@@ -132,7 +133,8 @@ async function handle(req,env){
     }
     if(p==="/api/users"&&req.method==="GET"){
       if(user.role!=="manager")return json({error:"دسترسی ندارید."},403);
-      return json({users:(await env.DB.prepare("SELECT id,first_name,last_name,username,phone,role,specialty,active,created_at FROM users ORDER BY created_at DESC").all()).results});
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS customer_booking_blocks(user_id TEXT PRIMARY KEY,blocked INTEGER NOT NULL DEFAULT 0,updated_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
+      return json({users:(await env.DB.prepare("SELECT u.id,u.first_name,u.last_name,u.username,u.phone,u.role,u.specialty,u.active,u.created_at,COALESCE(b.blocked,0) booking_blocked FROM users u LEFT JOIN customer_booking_blocks b ON b.user_id=u.id ORDER BY u.created_at DESC").all()).results});
     }
     if(p==="/api/users"&&req.method==="POST"){
       if(user.role!=="manager")return json({error:"فقط مدیر می‌تواند حساب بسازد."},403);
@@ -175,6 +177,7 @@ async function handle(req,env){
         await env.DB.prepare("DELETE FROM booking_requests WHERE customer_id=?").bind(c.id).run();
         await env.DB.prepare("DELETE FROM customers WHERE id=?").bind(c.id).run();
       }
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS customer_booking_blocks(user_id TEXT PRIMARY KEY,blocked INTEGER NOT NULL DEFAULT 0,updated_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
       await env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(id).run();
       await env.DB.prepare("DELETE FROM customer_booking_blocks WHERE user_id=?").bind(id).run();
       await env.DB.prepare("DELETE FROM users WHERE id=?").bind(id).run();
