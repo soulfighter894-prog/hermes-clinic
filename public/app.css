@@ -50,3 +50,12 @@ body{background:radial-gradient(ellipse at 85% -10%,#57314f 0,transparent 43%),#
 .light{--accent:#a77acb}
 .light .quick .quick-icon{background:linear-gradient(145deg,#f5ebfc,#eadcf6);color:#9365bd}
 .light .bottomnav button.active{color:#9568bd}
+
+/* Customer quick contact actions — lavender set 02 */
+.customer-actions{display:flex;align-items:center;gap:7px;flex:none}
+.customer-action{width:32px;height:32px;display:grid;place-items:center;border:1px solid #c59ae855;border-radius:11px;background:linear-gradient(145deg,#f1e4fb,#e8d4f7);color:#9365bd;text-decoration:none;transition:transform .15s,background .15s}
+.customer-action svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.customer-action:active{transform:scale(.94);background:#ddc5f2}
+.customer-action:focus-visible{outline:2px solid #c59ae8;outline-offset:2px}
+.light .customer-action{background:linear-gradient(145deg,#f5ebfc,#eadcf6);border-color:#d9c2ed;color:#9365bd}
+@media(max-width:380px){.customer-actions{gap:5px}.customer-action{width:29px;height:29px}}
