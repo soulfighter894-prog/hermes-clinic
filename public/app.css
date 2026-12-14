@@ -59,3 +59,11 @@ body{background:radial-gradient(ellipse at 85% -10%,#57314f 0,transparent 43%),#
 .customer-action:focus-visible{outline:2px solid #c59ae8;outline-offset:2px}
 .light .customer-action{background:linear-gradient(145deg,#f5ebfc,#eadcf6);border-color:#d9c2ed;color:#9365bd}
 @media(max-width:380px){.customer-actions{gap:5px}.customer-action{width:29px;height:29px}}
+
+/* Customer navigation — matching the soft lavender botanical icon set */
+.bottomnav button span{width:24px;height:24px;display:grid;place-items:center}
+.bottomnav button span svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;transition:transform .18s ease}
+.bottomnav button.active span svg{transform:translateY(-1px)}
+.bottomnav button{gap:4px;min-width:64px;padding:2px 5px}
+.bottomnav button.active{color:#d4a9ef}
+.light .bottomnav button.active{color:#9568bd}
