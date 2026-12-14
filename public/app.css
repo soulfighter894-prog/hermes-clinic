@@ -67,3 +67,4 @@ body{background:radial-gradient(ellipse at 85% -10%,#57314f 0,transparent 43%),#
 .bottomnav button{gap:4px;min-width:64px;padding:2px 5px}
 .bottomnav button.active{color:#d4a9ef}
 .light .bottomnav button.active{color:#9568bd}
+\n/* Customer account creation shortcut */\n.add-customer-btn{display:inline-flex;align-items:center;gap:7px;border:1px solid #c59ae866;border-radius:14px;padding:9px 13px;background:linear-gradient(145deg,#f1e4fb,#e8d4f7);color:#9365bd;font:600 12px Vazirmatn,system-ui,sans-serif;white-space:nowrap}.add-customer-btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}.add-customer-btn:active{transform:scale(.97)}.add-customer-btn:focus-visible{outline:2px solid #c59ae8;outline-offset:2px}.light .add-customer-btn{background:linear-gradient(145deg,#f5ebfc,#eadcf6);border-color:#d9c2ed;color:#9365bd}\n
