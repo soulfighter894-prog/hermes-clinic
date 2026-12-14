@@ -305,14 +305,7 @@ async function handle(req,env){
     const appointmentMatch=p.match(/^\/api\/appointments\/([^/]+)$/);
     if(appointmentMatch&&req.method==="PATCH"){
       const id=appointmentMatch[1],a=await env.DB.prepare("SELECT * FROM appointments WHERE id=?").bind(id).first();if(!a)return json({error:"نوبت پیدا نشد."},404);
-      if(user.role==="operator"){
-        const ownedService=await env.DB.prepare("SELECT specialty FROM services WHERE id=?").bind(a.service_id).first();
-        if(!ownedService||!String(user.specialty||"").split(",").includes(ownedService.specialty))return json({error:"دسترسی ندارید."},403);
-        if(a.status!=="booked")return json({error:"فقط نوبت رزروشده قابل تغییر وضعیت است."},409);
-        const b=await bodyOf(req);if(!["completed","no_show"].includes(b.status))return json({error:"وضعیت نامعتبر است."},400);
-        await env.DB.prepare("UPDATE appointments SET status=? WHERE id=?").bind(b.status,id).run();await audit(env,user.id,"status","appointment",id,b.status);return json({ok:true});
-      }
-      if(user.role!=="manager")return json({error:"دسترسی ندارید."},403);
+      if(user.role!=="manager")return json({error:"اپراتور فقط اجازه مشاهده نوبت‌های خدمات خود را دارد."},403);
       if(a.status!=="booked")return json({error:"فقط نوبت رزروشده قابل ویرایش یا لغو است."},409);
       const b=await bodyOf(req);
       if(b.cancel){
