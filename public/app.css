@@ -91,3 +91,66 @@ body{background:radial-gradient(ellipse at 85% -10%,#57314f 0,transparent 43%),#
 .operator-day-appointment:last-child{border:0}
 .operator-day-appointment b{font-size:13px}.operator-day-appointment span{font-size:11px;color:var(--muted)}.operator-day-appointment strong{grid-column:2;grid-row:1/3;align-self:center;color:#d7b2f0;font-size:15px}
 @media(max-width:520px){.operator-admin-row{align-items:flex-start;flex-direction:column}.operator-admin-actions{justify-content:flex-start}.customer-form-card{padding:16px}}
+
+/* HERMES UI SYSTEM — unified lavender buttons, controls and line icons */
+:root{
+ --ui-lilac:#c59ae8;--ui-lilac-deep:#9c76c9;--ui-lilac-soft:#f1e4fb;
+ --ui-ink:#f7f0fc;--ui-muted:#c6b5d3;--ui-border:#6a5279;
+ --ui-shadow:0 7px 18px #120b1d35;
+}
+button{font-family:Vazirmatn,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;transition:background .18s,border-color .18s,color .18s,box-shadow .18s,transform .15s}
+button:focus-visible{outline:2px solid #d9b8f1;outline-offset:3px}
+button:disabled{opacity:.42;cursor:not-allowed;filter:saturate(.55)}
+.btn,.morebtn,.mini-btn,.sms-btn,.switch,.reminder-tab,.cal-head button,.cal-day,.slot,.quick,.add-customer-btn,.delete-customer,.customer-action{
+ font-family:Vazirmatn,system-ui,sans-serif
+}
+.btn{min-height:42px;border:1px solid transparent;border-radius:14px;padding:10px 16px;gap:8px;box-shadow:0 3px 10px #100a1b22}
+.btn.primary{background:linear-gradient(135deg,#d9b8f1,#a77acb);border-color:#e5ccf7;color:#281b36;box-shadow:0 6px 16px #a77acb38}
+.btn.primary:hover{background:linear-gradient(135deg,#e4c9f7,#b58bd7);box-shadow:0 8px 20px #a77acb4a}
+.btn.secondary{background:linear-gradient(145deg,#49365b,#342541);border:1px solid #765b8b;color:#f2e7fb}
+.btn.secondary:hover{background:linear-gradient(145deg,#59416e,#40304f);border-color:#b18bd1}
+.btn.danger-outline{background:#713e5830;border:1px solid #bd7899;color:#f3b4d0}
+.btn.danger-outline:hover{background:#8c4c6b55}
+.btn.small{min-height:34px;border-radius:11px;padding:7px 11px}
+.btn.block{min-height:46px}
+.morebtn,.mini-btn,.sms-btn{min-height:34px;border:1px solid #755b89;border-radius:11px;padding:7px 11px;background:#3d2c4c;color:#eadcf5;font-size:11px}
+.mini-btn{background:#315447;border-color:#528b72;color:#b9f0d7}
+.sms-btn{background:#3e665c;border-color:#6a9c8c;color:#e0fff3}
+.quick{border:1px solid #705887;border-radius:17px;background:linear-gradient(145deg,#30233e,#241b31);color:#f3e8fb;box-shadow:0 5px 16px #100a1b20}
+.quick:hover{border-color:#b18bd1;background:linear-gradient(145deg,#3b2b4c,#2c203a)}
+.quick:active,.btn:active,.morebtn:active,.mini-btn:active,.sms-btn:active,.reminder-tab:active,.switch:active,.slot:active,.cal-head button:active{transform:scale(.975)}
+.switch{min-height:34px;padding:7px 12px;border:1px solid #966078;border-radius:12px;background:#63364b;color:#ffd2e1;font-size:11px}
+.switch.on{border-color:#638d7b;background:#294e41;color:#c5f1d9}
+.reminder-tab{border:1px solid #69517b;background:linear-gradient(145deg,#30243e,#251b32);border-radius:15px;color:#e9dcf4}
+.reminder-tab.active{border-color:#c59ae8;background:linear-gradient(135deg,#62477a,#443055);color:#fff;box-shadow:0 5px 15px #a77acb30}
+.reminder-tab b{background:#ffffff17;color:#eadcf5}
+.cal-head button{border:1px solid #765b8b;background:#392a49;color:#f0e5f8;border-radius:11px}
+.cal-day{border:1px solid #4d3a5d;background:#2a2036;color:#eee3f6;border-radius:12px}
+.cal-day.selected,.slot.chosen{background:linear-gradient(135deg,#c59ae8,#9870c3);border-color:#e1c4f4;color:#291c36;box-shadow:0 4px 12px #a77acb35}
+.cal-day.today{border-color:#c59ae8}
+.slot{border:1px solid #765b8b;border-radius:12px;background:#3b2a4b;color:#f1e6f8;min-height:40px}
+.slot.busy{background:#292331;border-color:#493c50;color:#82748a}
+.delete-customer{width:34px;height:34px;border:1px solid #bd7899;background:#713e5830;color:#f4b4d0;border-radius:12px;font-size:20px}
+.delete-customer:hover{background:#8c4c6b55}
+.add-customer-btn{min-height:40px;border:1px solid #b18bd1;border-radius:13px;background:linear-gradient(135deg,#f1e4fb,#e3d0f3);color:#67458a;box-shadow:0 4px 12px #a77acb22}
+.add-customer-btn:hover{background:linear-gradient(135deg,#f8efff,#eadcf7)}
+button svg{flex:none}
+.btn svg,.morebtn svg,.mini-btn svg,.sms-btn svg,.switch svg,.reminder-tab svg,.cal-head button svg,.quick svg,.add-customer-btn svg,.delete-customer svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.bottomnav button span svg{width:21px;height:21px}
+.operator-admin-actions .switch{min-width:94px}
+.customer-actions .customer-action{border-radius:12px}
+.light .btn.primary{color:#2c1d38;background:linear-gradient(135deg,#e5cff6,#b995d9);border-color:#d6b7ed}
+.light .btn.secondary{background:#f1e7f7;border-color:#d8c2e8;color:#65477c}
+.light .btn.danger-outline{background:#fff1f6;border-color:#e5b4ca;color:#a94e76}
+.light .quick{background:linear-gradient(145deg,#fffafd,#f2e8f8);border-color:#e0cce9;color:#5d456c}
+.light .morebtn,.light .cal-head button{background:#f0e6f6;border-color:#d9c2e8;color:#65477c}
+.light .reminder-tab{background:#fffafd;border-color:#e4d4ed;color:#65477c}
+.light .reminder-tab.active{background:linear-gradient(135deg,#e8d6f5,#c6a5e0);color:#392447}
+.light .cal-day{background:#f5eef9;border-color:#e7d8ef;color:#624a70}
+.light .slot{background:#f1e6f7;border-color:#d8c2e8;color:#624a70}
+.light .slot.busy{background:#eee9f0;color:#aaa0ad}
+.light .switch{background:#fae8ef;border-color:#e6bfd0;color:#a94e76}
+.light .switch.on{background:#e5f5ec;border-color:#b8dfc8;color:#397b57}
+.light .delete-customer{background:#fff0f6;border-color:#e5b4ca;color:#a94e76}
+.light .add-customer-btn{background:linear-gradient(135deg,#f5ebfc,#eadcf6);border-color:#d9c2ed;color:#76539a}
+@media(hover:hover){.btn:hover,.morebtn:hover,.mini-btn:hover,.sms-btn:hover,.switch:hover,.reminder-tab:hover,.cal-day:not(:disabled):hover,.slot:not(:disabled):hover,.cal-head button:hover,.add-customer-btn:hover,.delete-customer:hover{filter:brightness(1.08)}}
