@@ -225,15 +225,23 @@ async function handle(req,env){
       return json({appointments:(await env.DB.prepare(q).bind(...a).all()).results});
     }
     if(p==="/api/appointments"&&req.method==="POST"){
-      if(user.role!=="manager")return json({error:"فقط مدیر می‌تواند نوبت جدید ثبت کند."},403);
+      if(!["manager","customer"].includes(user.role))return json({error:"دسترسی برای رزرو نوبت ندارید."},403);
       const b=await bodyOf(req),service=await env.DB.prepare("SELECT * FROM services WHERE id=? AND active=1").bind(b.serviceId).first();
       if(!service)return json({error:"خدمت معتبر نیست."},400);
-      if(!await canSeeCustomer(env,user,b.customerId))return json({error:"دسترسی به پرونده مراجعه‌کننده ندارید."},403);
-      const count=Math.max(1,Math.min(30,Number(b.sessionCount)||1)),date=dateOf(b.startsAt),time=timeOf(b.startsAt);
+      let customerId=b.customerId,operatorId=user.id;
+      if(user.role==="customer"){
+        const own=await env.DB.prepare("SELECT id FROM customers WHERE user_id=?").bind(user.id).first();
+        if(!own)return json({error:"پرونده مشتری به حساب شما متصل نیست."},404);
+        customerId=own.id;
+        const assigned=await env.DB.prepare("SELECT id FROM users WHERE role='operator' AND active=1 AND specialty=? ORDER BY created_at,id LIMIT 1").bind(service.specialty).first();
+        if(assigned)operatorId=assigned.id;
+        else {const manager=await env.DB.prepare("SELECT id FROM users WHERE role='manager' AND active=1 ORDER BY created_at LIMIT 1").first();if(!manager)return json({error:"در حال حاضر امکان ثبت نوبت وجود ندارد."},503);operatorId=manager.id;}
+      }else if(!await canSeeCustomer(env,user,customerId))return json({error:"دسترسی به پرونده مراجعه‌کننده ندارید."},403);
+      const count=user.role==="customer"?1:Math.max(1,Math.min(30,Number(b.sessionCount)||1)),date=dateOf(b.startsAt),time=timeOf(b.startsAt);
       if(!validSlot(date,time))return json({error:"زمان نوبت باید شنبه تا پنجشنبه بین ۱۶ تا ۲۰ و در بازه نیم‌ساعته باشد."},400);
       const entries=[];
       for(let i=0;i<count;i++){const d=plusDays(date,i*service.interval_days);if(!validSlot(d,time))return json({error:"یکی از تاریخ‌های جلسات دوره خارج از روزها یا ساعت کاری مجاز است."},400);if(await serviceOccupied(env,service.id,d,time))return json({error:"این ساعت برای این خدمت پر است. ساعت دیگری انتخاب کنید."},409);entries.push({id:uid(),date:d})}
-      const stmts=entries.map((x,i)=>env.DB.prepare("INSERT INTO appointments(id,customer_id,operator_id,service_id,starts_at,service_slot_key,status,session_number) VALUES(?,?,?,?,?,?,'booked',?)").bind(x.id,b.customerId,user.id,service.id,stamp(x.date,time),service.id+"|"+stamp(x.date,time),i+1));
+      const stmts=entries.map((x,i)=>env.DB.prepare("INSERT INTO appointments(id,customer_id,operator_id,service_id,starts_at,service_slot_key,status,session_number) VALUES(?,?,?,?,?,?,'booked',?)").bind(x.id,customerId,operatorId,service.id,stamp(x.date,time),service.id+"|"+stamp(x.date,time),i+1));
       await env.DB.batch(stmts);await audit(env,user.id,"create","appointment",entries[0].id,"sessions="+count);
       return json({ok:true,created:entries.length},201);
     }
