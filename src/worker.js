@@ -13,6 +13,33 @@ async function currentUser(req,env){
   return await env.DB.prepare("SELECT u.id,u.first_name,u.last_name,u.username,u.role,u.specialty,u.phone FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.active=1").bind(await sha(token),new Date().toISOString()).first();
 }
 const bodyOf = req => req.json();
+async function authBuckets(req,username){
+  const ip=req.headers.get("CF-Connecting-IP")||"unknown";
+  const normalized=String(username||"").trim().toLowerCase();
+  return ["ip:"+await sha(ip),"account:"+await sha(ip+"|"+normalized)];
+}
+async function authFailures(req,env,username){
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS auth_attempts(bucket TEXT PRIMARY KEY,failures INTEGER NOT NULL DEFAULT 0,window_started INTEGER NOT NULL,updated_at INTEGER NOT NULL)").run();
+  const buckets=await authBuckets(req,username),now=Math.floor(Date.now()/1000),windowStart=now-900;
+  const rows=await env.DB.prepare("SELECT bucket,failures,window_started FROM auth_attempts WHERE bucket IN (?,?)").bind(...buckets).all();
+  return Math.max(0,...rows.results.map(r=>Number(r.window_started)<windowStart?0:Number(r.failures)||0));
+}
+async function recordAuthFailure(req,env,username){
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS auth_attempts(bucket TEXT PRIMARY KEY,failures INTEGER NOT NULL DEFAULT 0,window_started INTEGER NOT NULL,updated_at INTEGER NOT NULL)").run();
+  const buckets=await authBuckets(req,username),now=Math.floor(Date.now()/1000),cutoff=now-900;
+  await env.DB.batch(buckets.map(bucket=>env.DB.prepare("INSERT INTO auth_attempts(bucket,failures,window_started,updated_at) VALUES(?,1,?,?) ON CONFLICT(bucket) DO UPDATE SET failures=CASE WHEN auth_attempts.window_started<? THEN 1 ELSE auth_attempts.failures+1 END,window_started=CASE WHEN auth_attempts.window_started<? THEN excluded.window_started ELSE auth_attempts.window_started END,updated_at=excluded.updated_at").bind(bucket,now,now,cutoff,cutoff)));
+}
+async function clearAuthFailures(req,env,username){
+  const buckets=await authBuckets(req,username);
+  await env.DB.prepare("DELETE FROM auth_attempts WHERE bucket IN (?,?)").bind(...buckets).run();
+}
+async function verifyTurnstile(token,req,env){
+  if(!env.TURNSTILE_SECRET||!env.TURNSTILE_SITE_KEY)return false;
+  if(!token)return false;
+  const form=new URLSearchParams({secret:env.TURNSTILE_SECRET,response:token});
+  const ip=req.headers.get("CF-Connecting-IP");if(ip)form.set("remoteip",ip);
+  try{const response=await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:form});const result=await response.json();return result.success===true;}catch{return false;}
+}
 const tehranDate = () => new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const plusDays = (date,n) => {const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
 const dateOf = s => String(s||"").slice(0,10);
@@ -52,9 +79,25 @@ async function handle(req,env){
       await env.DB.prepare("INSERT INTO users(id,first_name,last_name,username,password_hash,password_salt,role) VALUES(?,?,?,?,?,?,'manager')").bind(id,b.firstName.trim(),b.lastName.trim(),b.username,hash,salt).run();
       return json({ok:true,message:"حساب مدیر اصلی ساخته شد."},201);
     }
+    if(p==="/api/auth/captcha-status"&&req.method==="GET"){
+      const username=url.searchParams.get("username")||"";
+      const failures=await authFailures(req,env,username);
+      return json({required:failures>=2,sitekey:env.TURNSTILE_SITE_KEY||null});
+    }
     if(p==="/api/auth/login"&&req.method==="POST"){
-      const b=await bodyOf(req),u=await env.DB.prepare("SELECT * FROM users WHERE username=? COLLATE NOCASE AND active=1").bind(b.username||"").first();
-      if(!u||await derive(b.password||"",u.password_salt)!==u.password_hash)return json({error:"نام کاربری یا رمز عبور اشتباه است."},401);
+      const b=await bodyOf(req),username=String(b.username||"").trim();
+      const failures=await authFailures(req,env,username);
+      if(failures>=2){
+        if(!env.TURNSTILE_SECRET||!env.TURNSTILE_SITE_KEY)return json({error:"برای ادامه ورود، تنظیمات کپچا در سرور کامل نشده است.",captchaRequired:true},503);
+        if(!await verifyTurnstile(b.turnstileToken,req,env))return json({error:"لطفاً کپچا را کامل کنید.",captchaRequired:true},400);
+      }
+      const u=await env.DB.prepare("SELECT * FROM users WHERE username=? COLLATE NOCASE AND active=1").bind(username).first();
+      if(!u||await derive(b.password||"",u.password_salt)!==u.password_hash){
+        await recordAuthFailure(req,env,username);
+        const nowRequired=await authFailures(req,env,username)>=2;
+        return json({error:"نام کاربری یا رمز عبور اشتباه است.",captchaRequired:nowRequired},401);
+      }
+      await clearAuthFailures(req,env,username);
       const token=uid()+uid(),expires=new Date(Date.now()+7*86400000).toISOString();
       await env.DB.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)").bind(await sha(token),u.id,expires).run();
       return new Response(JSON.stringify({ok:true,user:{id:u.id,firstName:u.first_name,lastName:u.last_name,role:u.role}}),{headers:{"content-type":"application/json","cache-control":"no-store","set-cookie":"hermes_session="+token+"; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=604800"}});
