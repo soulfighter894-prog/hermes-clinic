@@ -314,7 +314,15 @@ async function handle(req,env){
       const count=user.role==="customer"?1:Math.max(1,Math.min(30,Number(b.sessionCount)||1)),date=dateOf(b.startsAt),time=timeOf(b.startsAt);
       if(!validSlot(date,time))return json({error:"زمان نوبت باید شنبه تا پنجشنبه بین ۱۶ تا ۲۰ و در بازه نیم‌ساعته باشد."},400);
       const entries=[];
-      for(let i=0;i<count;i++){const d=plusDays(date,i*service.interval_days);if(!validSlot(d,time))return json({error:"یکی از تاریخ‌های جلسات دوره خارج از روزها یا ساعت کاری مجاز است."},400);if(await serviceOccupied(env,service.id,d,time))return json({error:"این ساعت برای این خدمت پر است. ساعت دیگری انتخاب کنید."},409);entries.push({id:uid(),date:d})}
+      for(let i=0;i<count;i++){
+        let d=plusDays(date,i*service.interval_days);
+        // If a recurring session lands on Friday, move only that session to Saturday.
+        if(isFriday(d))d=plusDays(d,1);
+        if(!validSlot(d,time))return json({error:"یکی از تاریخ‌های جلسات دوره خارج از روزها یا ساعت کاری مجاز است."},400);
+        if(entries.some(x=>x.date===d))return json({error:"با انتقال جلسه جمعه به شنبه، دو جلسه در یک روز قرار می‌گیرند. فاصله جلسات را تغییر دهید."},409);
+        if(await serviceOccupied(env,service.id,d,time))return json({error:"این ساعت برای این خدمت پر است. ساعت دیگری انتخاب کنید."},409);
+        entries.push({id:uid(),date:d});
+      }
       if(user.role==="customer"){
         await env.DB.prepare("CREATE TABLE IF NOT EXISTS booking_requests(id TEXT PRIMARY KEY,customer_id TEXT NOT NULL,service_id TEXT NOT NULL,operator_id TEXT NOT NULL,starts_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_by TEXT,reviewed_at TEXT)").run();
         const pending=await env.DB.prepare("SELECT id FROM booking_requests WHERE customer_id=? AND status='pending'").bind(customerId).first();
