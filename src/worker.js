@@ -252,18 +252,20 @@ async function handle(req,env){
       if(!/^\d{4}-\d{2}$/.test(month||""))return json({error:"ماه نامعتبر است."},400);
       const service=await env.DB.prepare("SELECT id,specialty FROM services WHERE id=? AND active=1").bind(serviceId||"").first();if(!service)return json({error:"خدمت معتبر نیست."},400);
       const start=month+"-01",md=new Date(start+"T12:00:00Z");md.setUTCMonth(md.getUTCMonth()+1);const end=md.toISOString().slice(0,10);
-      const counts={};
-      const rows=(await env.DB.prepare("SELECT starts_at,COUNT(*) n FROM appointments WHERE service_id=? AND starts_at>=? AND starts_at<? AND status='booked' GROUP BY starts_at").bind(service.id,stamp(start,"00:00"),stamp(end,"00:00")).all()).results;
+      const counts={},excludeId=url.searchParams.get("excludeId");
+      if(excludeId){if(user.role!=="manager")return json({error:"دسترسی ندارید."},403);const own=await env.DB.prepare("SELECT id FROM appointments WHERE id=? AND service_id=? AND status='booked'").bind(excludeId,service.id).first();if(!own)return json({error:"نوبت قابل ویرایش پیدا نشد."},404)}
+      const rows=(await env.DB.prepare("SELECT starts_at,COUNT(*) n FROM appointments WHERE service_id=? AND starts_at>=? AND starts_at<? AND status='booked' AND (? IS NULL OR id<>?) GROUP BY starts_at").bind(service.id,stamp(start,"00:00"),stamp(end,"00:00"),excludeId,excludeId).all()).results;
       for(const row of rows){const d=dateOf(row.starts_at);counts[d]=(counts[d]||0)+Number(row.n||0)}
       const disabled=[];for(let d=start;d<end;d=plusDays(d,1)){if(isFriday(d)||(d>=tehranDate()&&counts[d]>=8))disabled.push(d)}
       return json({month,disabledDates:disabled,fullDates:Object.keys(counts).filter(d=>counts[d]>=8)});
     }
     if(p==="/api/availability"&&req.method==="GET"){
-      const date=url.searchParams.get("date"),operatorId=url.searchParams.get("operatorId"),serviceId=url.searchParams.get("serviceId");
+      const date=url.searchParams.get("date"),operatorId=url.searchParams.get("operatorId"),serviceId=url.searchParams.get("serviceId"),excludeId=url.searchParams.get("excludeId");
       if(!date||!serviceId)return json({error:"تاریخ و خدمت الزامی است."},400);
       const service=await env.DB.prepare("SELECT id,specialty FROM services WHERE id=? AND active=1").bind(serviceId).first();if(!service)return json({error:"خدمت معتبر نیست."},400);
+      if(excludeId){if(user.role!=="manager")return json({error:"دسترسی ندارید."},403);const own=await env.DB.prepare("SELECT id FROM appointments WHERE id=? AND service_id=? AND status='booked'").bind(excludeId,service.id).first();if(!own)return json({error:"نوبت قابل ویرایش پیدا نشد."},404)}
       const serviceBookings={};
-      const serviceRows=(await env.DB.prepare("SELECT starts_at,COUNT(*) n FROM appointments WHERE service_id=? AND starts_at>=? AND starts_at<? AND status='booked' GROUP BY starts_at").bind(service.id,stamp(date,"00:00"),stamp(plusDays(date,1),"00:00")).all()).results;
+      const serviceRows=(await env.DB.prepare("SELECT starts_at,COUNT(*) n FROM appointments WHERE service_id=? AND starts_at>=? AND starts_at<? AND status='booked' AND (? IS NULL OR id<>?) GROUP BY starts_at").bind(service.id,stamp(date,"00:00"),stamp(plusDays(date,1),"00:00"),excludeId,excludeId).all()).results;
       for(const row of serviceRows)serviceBookings[timeOf(row.starts_at)]=Number(row.n||0);
       const slots=[];for(let h=16;h<20;h++)for(let m of [0,30]){const t=String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");slots.push({time:t,available:!isFriday(date)&&Number(serviceBookings[t]||0)===0})}
       return json({date,closed:isFriday(date),slots});
@@ -346,12 +348,18 @@ async function handle(req,env){
       }
       const targetDate=dateOf(b.startsAt),targetTime=timeOf(b.startsAt),newOp=a.operator_id;
       if(!validSlot(targetDate,targetTime))return json({error:"زمان انتخابی مجاز نیست."},400);
-      if(await serviceOccupied(env,a.service_id,targetDate,targetTime,id))return json({error:"این ساعت برای این خدمت پر است."},409);
-      const delta=Math.round((new Date(targetDate+"T12:00:00Z")-new Date(dateOf(a.starts_at)+"T12:00:00Z"))/86400000);
-      const updates=[{id,date:targetDate,time:targetTime,op:newOp}];
+      const wallMinutes=(date,time)=>Math.floor(Date.parse(date+"T"+time+":00Z")/60000),fromMinutes=value=>{const d=new Date(value*60000);return {date:d.toISOString().slice(0,10),time:d.toISOString().slice(11,16)}};
+      const delta=wallMinutes(targetDate,targetTime)-wallMinutes(dateOf(a.starts_at),timeOf(a.starts_at));
+      const updates=[{id,date:targetDate,time:targetTime,op:newOp}],movingIds=new Set([id]);
       if(b.futureMode==="sync"){
         const future=(await env.DB.prepare("SELECT id,starts_at FROM appointments WHERE customer_id=? AND service_id=? AND starts_at>? AND status='booked' ORDER BY starts_at").bind(a.customer_id,a.service_id,a.starts_at).all()).results;
-        for(const f of future){const d=plusDays(dateOf(f.starts_at),delta),t=timeOf(f.starts_at);if(!validSlot(d,t)||await serviceOccupied(env,a.service_id,d,t,f.id))return json({error:"هماهنگ‌سازی جلسات آینده به دلیل پر بودن ساعت این خدمت ممکن نیست. جلسات را جداگانه تنظیم کنید."},409);updates.push({id:f.id,date:d,time:t,op:newOp})}
+        for(const f of future){const shifted=fromMinutes(wallMinutes(dateOf(f.starts_at),timeOf(f.starts_at))+delta);if(!validSlot(shifted.date,shifted.time))return json({error:"با این جابه‌جایی، یکی از نوبت‌های بعدی خارج از روزها یا ساعت کاری مجاز قرار می‌گیرد. زمان دیگری انتخاب کنید یا فقط همین نوبت را تغییر دهید."},409);updates.push({id:f.id,date:shifted.date,time:shifted.time,op:newOp});movingIds.add(f.id)}
+      }
+      const targetKeys=new Set();
+      for(const item of updates){
+        const key=stamp(item.date,item.time);if(targetKeys.has(key))return json({error:"زمان‌بندی جدید باعث تداخل بین نوبت‌های همین دوره می‌شود. زمان دیگری انتخاب کنید."},409);targetKeys.add(key);
+        const occupied=(await env.DB.prepare("SELECT a.id,c.first_name,c.last_name FROM appointments a JOIN customers c ON c.id=a.customer_id WHERE a.service_id=? AND a.starts_at=? AND a.status='booked'").bind(a.service_id,key).all()).results.find(x=>!movingIds.has(x.id));
+        if(occupied)return json({error:"زمان انتخابی با نوبت مراجعه‌کننده دیگری تداخل دارد.",conflict:{customerName:(occupied.first_name+" "+occupied.last_name).trim(),startsAt:key}},409);
       }
       const stmts=updates.map(x=>env.DB.prepare("UPDATE appointments SET starts_at=?,operator_id=?,service_slot_key=? WHERE id=?").bind(stamp(x.date,x.time),x.op,a.service_id+"|"+stamp(x.date,x.time),x.id));await env.DB.batch(stmts);await audit(env,user.id,"reschedule","appointment",id,b.futureMode||"fixed");return json({ok:true,updated:updates.length});
     }
