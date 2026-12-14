@@ -13,6 +13,25 @@ async function currentUser(req,env){
   return await env.DB.prepare("SELECT u.id,u.first_name,u.last_name,u.username,u.role,u.specialty,u.phone FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.active=1").bind(await sha(token),new Date().toISOString()).first();
 }
 const bodyOf = req => req.json();
+async function authBuckets(req,username){
+  const ip=req.headers.get("CF-Connecting-IP")||"unknown";
+  const normalized=String(username||"").trim().toLowerCase();
+  return ["ip:"+await sha(ip),"account:"+await sha(ip+"|"+normalized)];
+}
+async function authFailures(req,env,username){
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS auth_attempts(bucket TEXT PRIMARY KEY,failures INTEGER NOT NULL DEFAULT 0,window_started INTEGER NOT NULL,updated_at INTEGER NOT NULL)").run();
+  const buckets=await authBuckets(req,username),now=Math.floor(Date.now()/1000),windowStart=now-900;
+  const rows=await env.DB.prepare("SELECT bucket,failures,window_started FROM auth_attempts WHERE bucket IN (?,?)").bind(...buckets).all();
+  return Math.max(0,...rows.results.map(r=>Number(r.window_started)<windowStart?0:Number(r.failures)||0));
+}
+async function recordAuthFailure(req,env,username){
+  const buckets=await authBuckets(req,username),now=Math.floor(Date.now()/1000),cutoff=now-900;
+  await env.DB.batch(buckets.map(bucket=>env.DB.prepare("INSERT INTO auth_attempts(bucket,failures,window_started,updated_at) VALUES(?,1,?,?) ON CONFLICT(bucket) DO UPDATE SET failures=CASE WHEN auth_attempts.window_started<? THEN 1 ELSE auth_attempts.failures+1 END,window_started=CASE WHEN auth_attempts.window_started<? THEN excluded.window_started ELSE auth_attempts.window_started END,updated_at=excluded.updated_at").bind(bucket,now,now,cutoff,cutoff)));
+}
+async function clearAuthFailures(req,env,username){
+  const buckets=await authBuckets(req,username);
+  await env.DB.prepare("DELETE FROM auth_attempts WHERE bucket IN (?,?)").bind(...buckets).run();
+}
 const tehranDate = () => new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const plusDays = (date,n) => {const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
 const dateOf = s => String(s||"").slice(0,10);
@@ -54,8 +73,10 @@ async function handle(req,env){
     }
     if(p==="/api/auth/login"&&req.method==="POST"){
       const b=await bodyOf(req),username=String(b.username||"").trim();
+      if(await authFailures(req,env,username)>=10)return json({error:"تعداد تلاش‌های ناموفق زیاد است. ۱۵ دقیقه دیگر دوباره امتحان کنید."},429);
       const u=await env.DB.prepare("SELECT * FROM users WHERE username=? COLLATE NOCASE AND active=1").bind(username).first();
-      if(!u||await derive(b.password||"",u.password_salt)!==u.password_hash)return json({error:"نام کاربری یا رمز عبور اشتباه است."},401);
+      if(!u||await derive(b.password||"",u.password_salt)!==u.password_hash){await recordAuthFailure(req,env,username);return json({error:"نام کاربری یا رمز عبور اشتباه است."},401);}
+      await clearAuthFailures(req,env,username);
       const token=uid()+uid(),expires=new Date(Date.now()+7*86400000).toISOString();
       await env.DB.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)").bind(await sha(token),u.id,expires).run();
       return new Response(JSON.stringify({ok:true,user:{id:u.id,firstName:u.first_name,lastName:u.last_name,role:u.role}}),{headers:{"content-type":"application/json","cache-control":"no-store","set-cookie":"hermes_session="+token+"; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=604800"}});
