@@ -141,7 +141,7 @@ async function handle(req,env){
       const b=await bodyOf(req);
       if(!["manager","operator","customer"].includes(b.role)||!b.firstName?.trim()||!b.lastName?.trim()||!/^[\p{L}0-9_.-]{3,32}$/u.test(b.username||"")||(b.password||"").length<12)return json({error:"اطلاعات حساب کامل نیست؛ رمز باید حداقل ۱۲ نویسه باشد."},400);
       const specialties=Array.isArray(b.specialties)?[...new Set(b.specialties.filter(x=>["laser","rf","slimming"].includes(x)))]: (["laser","rf","slimming"].includes(b.specialty)?[b.specialty]:[]);
-      if(b.role==="operator"&&!specialties.length)return json({error:"حداقل یک خدمت برای اپراتور انتخاب کنید."},400);
+      if(b.role==="operator"&&(!specialties.length||!b.phone?.trim()))return json({error:"شماره تماس و حداقل یک خدمت برای اپراتور الزامی است."},400);
       const id=uid(),salt=uid(),hash=await derive(b.password,salt);
       await env.DB.prepare("INSERT INTO users(id,first_name,last_name,username,phone,password_hash,password_salt,role,specialty) VALUES(?,?,?,?,?,?,?,?,?)").bind(id,b.firstName.trim(),b.lastName.trim(),b.username,b.phone||null,hash,salt,b.role,b.role==="operator"?specialties.join(","):null).run();
       if(b.role==="customer")await env.DB.prepare("INSERT INTO customers(id,user_id,first_name,last_name,phone) VALUES(?,?,?,?,?)").bind(uid(),id,b.firstName.trim(),b.lastName.trim(),b.phone||"").run();
