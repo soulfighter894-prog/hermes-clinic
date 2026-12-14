@@ -158,7 +158,8 @@ async function handle(req,env){
       }
       if(b.cancelAllAppointments){
         const c=await env.DB.prepare("SELECT id FROM customers WHERE user_id=?").bind(id).first();
-        if(c)await env.DB.prepare("UPDATE appointments SET status='cancelled' WHERE customer_id=? AND starts_at>=? AND status IN ('booked','pending')").bind(c.id,stamp(tehranDate(),"00:00")).run();
+        if(c)await env.DB.prepare("UPDATE appointments SET status='cancelled' WHERE customer_id=? AND status IN ('booked','pending')").bind(c.id).run();
+        if(c)await env.DB.prepare("UPDATE appointment_requests SET status='rejected',reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE customer_id=? AND status='pending'").bind(user.id,c.id).run();
         await env.DB.prepare("CREATE TABLE IF NOT EXISTS booking_requests(id TEXT PRIMARY KEY,customer_id TEXT NOT NULL,service_id TEXT NOT NULL,operator_id TEXT NOT NULL,starts_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_by TEXT,reviewed_at TEXT)").run();
         if(c)await env.DB.prepare("UPDATE booking_requests SET status='rejected',reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE customer_id=? AND status='pending'").bind(user.id,c.id).run();
       }
