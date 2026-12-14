@@ -1,5 +1,5 @@
-const CACHE_NAME="hermes-static-v25";
-const CORE_ASSETS=["/","/app.css?v=12","/app.js?v=23","/manifest.webmanifest","/icon.svg","/apple-touch-icon.png","/favicon.png"];
+const CACHE_NAME="hermes-static-v26";
+const CORE_ASSETS=["/","/app.css?v=12","/app.js?v=24","/manifest.webmanifest","/icon.svg","/apple-touch-icon.png","/favicon.png"];
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(CORE_ASSETS)).catch(()=>{}).then(()=>self.skipWaiting())));
 self.addEventListener("activate",event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE_NAME).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener("fetch",event=>{
