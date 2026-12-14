@@ -193,6 +193,7 @@ async function handle(req,env){
       if(user.role!=="manager")return json({error:"دسترسی ندارید."},403);
       const id=userMatch[1],operator=await env.DB.prepare("SELECT id,role,first_name,last_name FROM users WHERE id=? AND role='operator'").bind(id).first();
       if(operator){
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS booking_requests(id TEXT PRIMARY KEY,customer_id TEXT NOT NULL,service_id TEXT NOT NULL,operator_id TEXT NOT NULL,starts_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_by TEXT,reviewed_at TEXT)").run();
         await env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(id).run();
         await env.DB.prepare("UPDATE booking_requests SET status='rejected',reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE operator_id=? AND status='pending'").bind(user.id,id).run();
         // Keep appointment rows as history; LEFT JOINs allow them to remain visible after account deletion.
