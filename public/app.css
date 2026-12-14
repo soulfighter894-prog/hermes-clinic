@@ -69,3 +69,25 @@ body{background:radial-gradient(ellipse at 85% -10%,#57314f 0,transparent 43%),#
 .light .bottomnav button.active{color:#9568bd}
 \n/* Customer account creation shortcut */\n.add-customer-btn{display:inline-flex;align-items:center;gap:7px;border:1px solid #c59ae866;border-radius:14px;padding:9px 13px;background:linear-gradient(145deg,#f1e4fb,#e8d4f7);color:#9365bd;font:600 12px Vazirmatn,system-ui,sans-serif;white-space:nowrap}.add-customer-btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}.add-customer-btn:active{transform:scale(.97)}.add-customer-btn:focus-visible{outline:2px solid #c59ae8;outline-offset:2px}.light .add-customer-btn{background:linear-gradient(145deg,#f5ebfc,#eadcf6);border-color:#d9c2ed;color:#9365bd}\n
 .operator-specialties{border:1px solid #c59ae855;border-radius:15px;padding:12px;margin:12px 0;background:#c59ae80d}.operator-specialties>span{display:block;color:var(--muted);font-size:12px;margin-bottom:8px}.operator-specialties .checkline{margin:8px 0}.operator-specialties input{accent-color:#a77acb}
+
+/* Hermes operator console and consistent customer form */
+.customer-form-card{background:linear-gradient(145deg,#241b33,#1b1729);border:1px solid #6c4a78;box-shadow:0 14px 34px #100b1b55}
+.customer-form-card .field input,.customer-form-card .field select,.customer-form-card .field textarea{background:#171326;border-color:#554064}
+.customer-form-card .checkline{padding:12px;border:1px solid #594064;border-radius:13px;background:#c59ae80c;line-height:1.8}
+.operator-admin-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.operator-admin-row:last-child{border-bottom:0}
+.operator-admin-info{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1}
+.operator-admin-info b{font-size:13px}.operator-admin-info small{font-size:11px;color:var(--muted)}
+.operator-admin-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap}
+.tag.inactive{background:#923d5438;color:#ff9bad}
+.account-summary{display:flex;flex-direction:column;gap:5px}.account-summary b{font-size:16px}.account-summary small{color:var(--muted);font-size:12px}
+.operator-cal-day{position:relative;display:grid;place-items:center}
+.operator-cal-day.has-bookings{border-color:#b78add;background:#c59ae81e;color:#ead4fa;font-weight:700}
+.operator-cal-day.has-bookings:after{content:"";position:absolute;bottom:4px;width:5px;height:5px;border-radius:50%;background:#d7b2f0}
+.operator-cal-day.selected{background:#a77acb;color:#fff}
+.calendar-legend{display:flex;align-items:center;gap:7px;margin-top:12px;color:var(--muted);font-size:11px}
+.calendar-legend span{width:7px;height:7px;border-radius:50%;background:#d7b2f0}
+.operator-day-appointment{display:grid;grid-template-columns:1fr auto;gap:6px 12px;padding:13px 0;border-bottom:1px solid var(--line)}
+.operator-day-appointment:last-child{border:0}
+.operator-day-appointment b{font-size:13px}.operator-day-appointment span{font-size:11px;color:var(--muted)}.operator-day-appointment strong{grid-column:2;grid-row:1/3;align-self:center;color:#d7b2f0;font-size:15px}
+@media(max-width:520px){.operator-admin-row{align-items:flex-start;flex-direction:column}.operator-admin-actions{justify-content:flex-start}.customer-form-card{padding:16px}}
