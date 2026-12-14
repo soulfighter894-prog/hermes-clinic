@@ -157,3 +157,12 @@ button svg{flex:none}
 
 /* Keep hidden navigation hidden on the login/setup screens. */
 .bottomnav[hidden]{display:none!important}
+
+/* Appointment reschedule editor */
+.edit-mode{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--line);border-radius:13px;background:#c59ae80b;margin:8px 0;cursor:pointer}
+.edit-mode input{margin-top:5px;accent-color:#a77acb;flex:none}
+.edit-mode span{display:flex;flex-direction:column;gap:4px}
+.edit-mode b{font-size:12px;color:var(--ui-ink)}
+.edit-mode small{font-size:11px;line-height:1.9;color:var(--muted)}
+.light .edit-mode b{color:#594367}
+#editform .buttonrow{display:flex;gap:9px;flex-wrap:wrap}
