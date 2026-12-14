@@ -318,6 +318,13 @@ async function handle(req,env){
       }
       const stmts=updates.map(x=>env.DB.prepare("UPDATE appointments SET starts_at=?,operator_id=?,service_slot_key=? WHERE id=?").bind(stamp(x.date,x.time),x.op,a.service_id+"|"+stamp(x.date,x.time),x.id));await env.DB.batch(stmts);await audit(env,user.id,"reschedule","appointment",id,b.futureMode||"fixed");return json({ok:true,updated:updates.length});
     }
+    if(p==="/api/booking-requests"&&req.method==="GET"){
+      if(user.role!=="customer")return json({error:"دسترسی ندارید."},403);
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS booking_requests(id TEXT PRIMARY KEY,customer_id TEXT NOT NULL,service_id TEXT NOT NULL,operator_id TEXT NOT NULL,starts_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_by TEXT,reviewed_at TEXT)").run();
+      const c=await env.DB.prepare("SELECT id FROM customers WHERE user_id=?").bind(user.id).first();
+      const requests=c?(await env.DB.prepare("SELECT r.*,s.name service_name FROM booking_requests r JOIN services s ON s.id=r.service_id WHERE r.customer_id=? ORDER BY r.created_at DESC LIMIT 20").bind(c.id).all()).results:[];
+      return json({requests});
+    }
     if(p==="/api/requests"&&req.method==="GET"){
       if(user.role!=="manager")return json({error:"دسترسی ندارید."},403);
       const requests=(await env.DB.prepare("SELECT r.*,c.first_name customer_first,c.last_name customer_last,c.phone,s.name service_name,a.starts_at current_starts_at,u.first_name operator_first,u.last_name operator_last,'change' kind FROM appointment_requests r JOIN customers c ON c.id=r.customer_id JOIN appointments a ON a.id=r.appointment_id JOIN services s ON s.id=a.service_id JOIN users u ON u.id=a.operator_id").all()).results;
