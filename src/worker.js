@@ -284,7 +284,7 @@ async function handle(req,env){
       const from=url.searchParams.get("from"),to=url.searchParams.get("to");
       if(from){q+=" AND a.starts_at>=?";a.push(from)}
       if(to){q+=" AND a.starts_at<?";a.push(to)}
-      if(user.role==="operator"){q+=" AND a.operator_id=? AND instr(','||?||',', ','||s.specialty||',')>0";a.push(user.specialty)}
+      if(user.role==="operator"){q+=" AND instr(','||?||',', ','||s.specialty||',')>0";a.push(user.specialty)}
       if(user.role==="customer"){q+=" AND a.customer_id IN (SELECT id FROM customers WHERE user_id=?)";a.push(user.id)}
       const status=url.searchParams.get("status");if(status){q+=" AND a.status=?";a.push(status)}
       const customerId=url.searchParams.get("customerId");if(customerId&&user.role!=="customer"){q+=" AND a.customer_id=?";a.push(customerId)}
