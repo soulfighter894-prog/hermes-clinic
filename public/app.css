@@ -32,3 +32,21 @@ body{background:radial-gradient(ellipse at 85% -10%,#57314f 0,transparent 43%),#
 .light .delete-customer{background:#f9e7f1;border-color:#edc4da;color:#b85f93}
 .light .quick .quick-icon{background:linear-gradient(145deg,#f9e6f0,#eee5f8);color:#b85f93}
 @media(max-width:380px){.customer-row{gap:8px}.delete-customer{width:28px;height:28px}}
+
+/* Set 02 — soft lavender botanical icon language */
+:root{--accent:#c59ae8;--cyan:#d8b8ee}
+.eyebrow{color:#d8b8ee}
+.brandmark{position:relative;background:linear-gradient(145deg,#d9b8f1 0%,#b78add 100%);color:#fff;font-family:Georgia,serif;font-weight:500;box-shadow:0 7px 22px #a77acb55}
+.brandmark:after{content:"";position:absolute;width:15px;height:10px;right:4px;bottom:5px;border:1.6px solid #fff;border-radius:100% 0 100% 0;transform:rotate(-25deg);opacity:.95}
+.quick .quick-icon{background:linear-gradient(145deg,#f1e4fb,#e8d4f7);color:#9e70c7}
+.quick .quick-icon svg{stroke-width:1.65}
+.bottomnav button.active{color:#d4a9ef}
+.bottomnav svg{stroke-width:1.65}
+.customer-row .avatar{background:#c59ae826;color:#d9b7f1}
+.datebox{background:#c59ae826;color:#d9b7f1}
+.btn.primary{background:linear-gradient(100deg,#c59ae8,#9c76c9)}
+.welcome{background:linear-gradient(115deg,#a77acb,#775c9f)}
+.welcome-mark{border-color:#ffffff77;background:#ffffff20}
+.light{--accent:#a77acb}
+.light .quick .quick-icon{background:linear-gradient(145deg,#f5ebfc,#eadcf6);color:#9365bd}
+.light .bottomnav button.active{color:#9568bd}
