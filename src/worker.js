@@ -166,7 +166,7 @@ async function handle(req,env){
         const target=await env.DB.prepare("SELECT id,role FROM users WHERE id=?").bind(id).first();
         if(!target)return json({error:"حساب پیدا نشد."},404);
         if(target.role!=="operator")return json({error:"ویرایش اطلاعات این حساب از این بخش مجاز نیست."},403);
-        if(b.username!==undefined&&!/^[\\p{L}0-9_.-]{3,32}$/u.test(b.username||""))return json({error:"نام کاربری باید ۳ تا ۳۲ نویسه باشد."},400);
+        if(b.username!==undefined&&!/^[\p{L}0-9_.-]{3,32}$/u.test(b.username||""))return json({error:"نام کاربری باید ۳ تا ۳۲ نویسه باشد."},400);
         await env.DB.prepare("UPDATE users SET first_name=COALESCE(?,first_name),last_name=COALESCE(?,last_name),username=COALESCE(?,username),phone=COALESCE(?,phone) WHERE id=? AND role='operator'").bind(b.firstName?.trim()||null,b.lastName?.trim()||null,b.username?.trim()||null,b.phone?.trim()||null,id).run();
       }
       if(b.newPassword!==undefined){
@@ -306,7 +306,11 @@ async function handle(req,env){
         const assigned=await env.DB.prepare("SELECT id FROM users WHERE role='operator' AND active=1 AND instr(','||specialty||',', ','||?||',')>0 ORDER BY created_at,id LIMIT 1").bind(service.specialty).first();
         if(assigned)operatorId=assigned.id;
         else {const manager=await env.DB.prepare("SELECT id FROM users WHERE role='manager' AND active=1 ORDER BY created_at LIMIT 1").first();if(!manager)return json({error:"در حال حاضر امکان ثبت نوبت وجود ندارد."},503);operatorId=manager.id;}
-      }else if(!await canSeeCustomer(env,user,customerId))return json({error:"دسترسی به پرونده مراجعه‌کننده ندارید."},403);
+      }else {
+        if(!await canSeeCustomer(env,user,customerId))return json({error:"دسترسی به پرونده مراجعه‌کننده ندارید."},403);
+        const assigned=await env.DB.prepare("SELECT id FROM users WHERE role='operator' AND active=1 AND instr(','||specialty||',', ','||?||',')>0 ORDER BY created_at,id LIMIT 1").bind(service.specialty).first();
+        if(assigned)operatorId=assigned.id;
+      }
       const count=user.role==="customer"?1:Math.max(1,Math.min(30,Number(b.sessionCount)||1)),date=dateOf(b.startsAt),time=timeOf(b.startsAt);
       if(!validSlot(date,time))return json({error:"زمان نوبت باید شنبه تا پنجشنبه بین ۱۶ تا ۲۰ و در بازه نیم‌ساعته باشد."},400);
       const entries=[];
