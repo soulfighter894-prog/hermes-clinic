@@ -85,6 +85,8 @@ async function edit(id){
   const a=S.appointments.find(x=>x.id===id);if(!a)return;
   S.editAppointment=a;S.service=a.service_id;S.date=new Date(dateOf(a.starts_at)+'T12:00:00');S.time=timeOf(a.starts_at);
   try{
+    const futureData=await api('/appointments?from='+encodeURIComponent(a.starts_at)+'&customerId='+encodeURIComponent(a.customer_id));
+    const futureCount=futureData.appointments.filter(x=>x.id!==a.id&&x.status==='booked'&&x.service_id===a.service_id&&x.starts_at>a.starts_at).length;
     await loadMonth();
     root.innerHTML=head('ویرایش نوبت','تاریخ و ساعت جدید را انتخاب کنید')+
       `<form id="editform" class="card">
@@ -93,7 +95,7 @@ async function edit(id){
         <div class="field"><span>تاریخ نوبت · تقویم شمسی</span><div id="cal">${calendar()}</div><small id="date-label">${fmt.format(S.date)}</small></div>
         <div class="field"><span>ساعت نوبت</span><div id="slots" class="slots">در حال دریافت…</div></div>
         <div class="field"><span>نحوه اعمال تغییر</span>
-          <label class="edit-mode"><input type="radio" name="futureMode" value="sync" checked><span><b>تنظیم نوبت‌های بعدی</b><small>(نوبت‌های بعدی همین خدمت نیز با حفظ فاصله زمانی، متناسب با زمان جدید جابه‌جا می‌شوند.)</small></span></label>
+          <label class="edit-mode"><input type="radio" name="futureMode" value="sync" checked><span><b>تنظیم نوبت‌های بعدی</b><small>(نوبت‌های بعدی همین خدمت نیز با حفظ فاصله زمانی، متناسب با زمان جدید جابه‌جا می‌شوند.)</small><small>تعداد نوبت‌های بعدی: ${num(futureCount)}</small></span></label>
           <label class="edit-mode"><input type="radio" name="futureMode" value="fixed"><span><b>تغییر فقط همین نوبت</b><small>(فقط این نوبت تغییر می‌کند و زمان سایر نوبت‌ها ثابت می‌ماند.)</small></span></label>
         </div>
         <p class="notice">زمان اولیه روی تاریخ و ساعت فعلی نوبت تنظیم شده است؛ در صورت نیاز آن را تغییر دهید.</p>
@@ -109,6 +111,7 @@ async function edit(id){
     document.querySelector('#editform').onsubmit=async e=>{
       e.preventDefault();const msg=e.currentTarget.querySelector('#msg'),mode=new FormData(e.currentTarget).get('futureMode');
       if(!S.time){msg.textContent='لطفاً ساعت نوبت را انتخاب کنید.';return}
+      if(mode==='sync'&&futureCount>0&&!confirm('این تغییر شامل نوبت فعلی و '+num(futureCount)+' نوبت بعدی همین خدمت است. ادامه می‌دهید؟'))return;
       const submit=e.currentTarget.querySelector('[type="submit"]');submit.disabled=true;
       try{
         const result=await api('/appointments/'+id,'PATCH',{startsAt:stamp(dateStr(S.date),S.time),futureMode:mode});
