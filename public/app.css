@@ -166,3 +166,33 @@ button svg{flex:none}
 .edit-mode small{font-size:11px;line-height:1.9;color:var(--muted)}
 .light .edit-mode b{color:#594367}
 #editform .buttonrow{display:flex;gap:9px;flex-wrap:wrap}
+
+/* Compact radio controls in the appointment reschedule choices */
+#editform .edit-mode input[type="radio"]{
+  appearance:none;
+  -webkit-appearance:none;
+  width:16px;
+  height:16px;
+  min-width:16px;
+  min-height:16px;
+  padding:0;
+  margin:3px 0 0;
+  border:1.5px solid #a77acb;
+  border-radius:50%;
+  background:transparent;
+  box-shadow:none;
+  position:relative;
+}
+#editform .edit-mode input[type="radio"]:checked{
+  border-color:#a77acb;
+  background:transparent;
+}
+#editform .edit-mode input[type="radio"]:checked::after{
+  content:"";
+  position:absolute;
+  width:8px;
+  height:8px;
+  inset:2.5px;
+  border-radius:50%;
+  background:#a77acb;
+}
