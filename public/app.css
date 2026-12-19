@@ -196,3 +196,100 @@ button svg{flex:none}
   border-radius:50%;
   background:#a77acb;
 }
+
+
+/* HERMES EMERALD & ANTIQUE GOLD THEME — visual-only override */
+:root{
+ color-scheme:dark;
+ --panel:#102820;--panel2:#193b30;--muted:#a9b9ae;
+ --accent:#c8a75e;--cyan:#d7bd7a;--line:#2c4b3e;--danger:#ff8c9b;
+ --ui-lilac:#c8a75e;--ui-lilac-deep:#98783c;--ui-lilac-soft:#f0e5c7;
+ --ui-ink:#f2f4ed;--ui-muted:#b8c5bb;--ui-border:#526b58;
+ --ui-shadow:0 7px 18px #020d0935;
+ font-family:Vazirmatn,system-ui,sans-serif;
+ color:#f0f4ee;background:#071b16;
+}
+html{background:#071b16}
+body{background:radial-gradient(ellipse at 85% -10%,#244b39 0,transparent 44%),linear-gradient(145deg,#071b16,#0a211a 58%,#0d251e);color:#f0f4ee}
+.brandmark{background:linear-gradient(140deg,#d9bd79,#8c7139);color:#10251c;box-shadow:0 8px 25px #c8a75e35}
+.brand b{color:#f5f0df}
+.card{background:linear-gradient(145deg,#153329,#10261f);border-color:#2b4a3c;box-shadow:0 12px 30px #020d0930}
+.welcome{background:linear-gradient(115deg,#1d503c,#102b22 76%,#253b2b);border:1px solid #6f633e;box-shadow:0 14px 35px #020d0944}
+.welcome-mark{border-color:#c8a75e77;background:#c8a75e18;color:#e4ca86}
+.eyebrow{color:#d7bd7a}
+.iconbtn{background:#193b30;border-color:#365544;color:#f1eee3}
+.quick{background:linear-gradient(145deg,#183b2f,#10291f);border-color:#355644;color:#edf2e9}
+.quick b{color:#d5b66b}
+.quick:hover{background:linear-gradient(145deg,#214b39,#173629);border-color:#b49655}
+.btn{box-shadow:0 3px 10px #020d0922}
+.btn.primary{background:linear-gradient(135deg,#e0c77f,#b08b45);border-color:#ecd99c;color:#17271c;box-shadow:0 6px 16px #b08b4538}
+.btn.primary:hover{background:linear-gradient(135deg,#ead796,#c09a50)}
+.btn.secondary{background:linear-gradient(145deg,#244b3a,#19382c);border-color:#52715a;color:#f0f3e9}
+.btn.secondary:hover{background:linear-gradient(145deg,#2c5944,#204331);border-color:#b99a55}
+.btn.danger-outline{background:#713e5830;border-color:#bd7899;color:#ffb5c2}
+.morebtn,.mini-btn,.sms-btn{border-color:#496b55;background:#1c4031;color:#e9eee5}
+.mini-btn{background:#244e3a;border-color:#5b8b65;color:#c5edce}
+.sms-btn{background:#285b4a;border-color:#69947a;color:#e0fff0}
+.switch{border-color:#806a43;background:#59472a;color:#f3dba0}
+.switch.on{border-color:#638d7b;background:#244e3c;color:#c5f1d9}
+.reminder-tab{background:linear-gradient(145deg,#193a2e,#122a21);border-color:#3b5a47;color:#e8eee6}
+.reminder-tab.active{border-color:#d0b36b;background:linear-gradient(135deg,#6b5932,#3f4a31);color:#fff8e6;box-shadow:0 5px 15px #b08b4530}
+.reminder-tab b{background:#ffffff17;color:#e8dfc7}
+.field input,.field select,.field textarea,.searchbox input{background:#0b2119;border-color:#3b5b48;color:#f0f4ee}
+.field input:focus,.field select:focus,.field textarea:focus,.searchbox input:focus{border-color:#c8a75e;box-shadow:0 0 0 3px #c8a75e20}
+.field span{color:#cbd5ca}
+.notice{background:#b89a4a18;color:#e7dfc7;border:1px solid #806d4238}
+.calendar{background:#0b2119;border-color:#355442}
+.cal-head button{background:#1b3d2e;border-color:#526b51;color:#f2e9ce}
+.cal-day{background:#163629;border-color:#31513d;color:#e9eee6}
+.cal-day.selected,.slot.chosen{background:linear-gradient(135deg,#dfc77e,#a98743);border-color:#f0dda0;color:#1c2a1e;box-shadow:0 4px 12px #b08b4535}
+.cal-day.today{border-color:#d3b66b}
+.slot{background:#244a38;border-color:#567451;color:#f2f1e7}
+.slot.busy{background:#202b25;border-color:#39443b;color:#879188}
+.datebox{background:#c8a75e20;color:#e0c77f}
+.status,.tag{background:#b89a4a24;color:#e7d59d}
+.status.completed{background:#1b795b33;color:#8ce4b5}
+.status.cancelled,.status.no_show,.tag.inactive{background:#923d5438;color:#ff9bad}
+.customer-row .avatar{background:#c8a75e25;color:#e2c77f}
+.call-link{color:#a7d6b5}
+.operator-cal-day.has-bookings{border-color:#c8a75e;background:#c8a75e20;color:#f0d998}
+.operator-cal-day.has-bookings:after,.calendar-legend span{background:#d7bd7a}
+.operator-cal-day.selected{background:#a98743;color:#fff8e6}
+.operator-day-appointment strong{color:#d7bd7a}
+.toast{background:#185e4b;color:#d9fff0}
+.toast.bad{background:#81364b;color:#fff}
+.bottomnav{background:#0b2119ed;border-top-color:#2c4b3e}
+.bottomnav button{color:#9eafa2}
+.bottomnav button.active{color:#e0c77f}
+.auth-wrap .card{background:linear-gradient(145deg,#153329,#10261f)}
+.edit-mode{background:#c8a75e0b;border-color:#3b5b48}
+.edit-mode input{accent-color:#c8a75e}
+#editform .edit-mode input[type="radio"]{border-color:#c8a75e}
+#editform .edit-mode input[type="radio"]:checked{border-color:#c8a75e}
+#editform .edit-mode input[type="radio"]:checked::after{background:#c8a75e}
+.customer-form-card .field input,.customer-form-card .field select,.customer-form-card .field textarea{background:#0b2119;border-color:#496451}
+.customer-form-card .checkline{border-color:#496451;background:#c8a75e0c}
+.light{color-scheme:light;background:#f3f5ef;color:#1b3025;--panel:#fff;--panel2:#e8eee6;--muted:#65766a;--line:#d6e0d5}
+.light body{background:radial-gradient(ellipse at 85% -10%,#e0eadf 0,transparent 45%),#f3f5ef;color:#1b3025}
+.light .card{background:#fff;border-color:#dce5da;box-shadow:0 8px 24px #172b1b10}
+.light .welcome{background:linear-gradient(115deg,#285a43,#173b2c);color:#fff}
+.light .quick{background:linear-gradient(145deg,#fff,#edf3eb);border-color:#d5e0d4;color:#294536}
+.light .field input,.light .field select,.light .field textarea,.light .searchbox input,.light .calendar{background:#f8faf6;color:#203629;border-color:#d2ded1}
+.light .field span{color:#435b49}
+.light .bottomnav{background:#fffffff0;border-top-color:#d6e0d5}
+.light .bottomnav button{color:#68796d}
+.light .bottomnav button.active{color:#967638}
+.light .cal-day{background:#edf3ec;border-color:#dce6da;color:#36523e}
+.light .cal-head button{background:#edf2e9;color:#476044;border-color:#d4dfd1}
+.light .slot{background:#e8f0e7;border-color:#cbdacb;color:#36523e}
+.light .slot.busy{background:#eee;color:#aaa}
+.light .reminder-tab{background:#fff;border-color:#dce5da;color:#3d5945}
+.light .reminder-tab.active{background:linear-gradient(135deg,#f0e5c7,#d8c28c);color:#463b20}
+.light .btn.primary{background:linear-gradient(135deg,#e5d39a,#c3a45d);border-color:#d8c18a;color:#243322}
+.light .btn.secondary{background:#e8eee6;border-color:#cad8c9;color:#3e5944}
+.light .morebtn,.light .cal-head button{background:#edf2e9;border-color:#d4dfd1;color:#476044}
+.light .switch{background:#f7ecd0;border-color:#dfcea0;color:#79602d}
+.light .switch.on{background:#e5f5ec;border-color:#b8dfc8;color:#397b57}
+.light .delete-customer{background:#fff0f3;border-color:#e5b4ca;color:#a94e76}
+.light .add-customer-btn{background:linear-gradient(135deg,#f4e9c9,#e7d8ad);border-color:#d5bf84;color:#6b572d}
+.light .edit-mode b{color:#435b49}
