@@ -1,6 +1,6 @@
-const CACHE_NAME="hermes-pages-v54";
+const CACHE_NAME="hermes-pages-v55";
 const BASE=new URL("./",self.registration.scope);
-const CORE_ASSETS=["","app.css?v=21","app.js?v=49","manifest.webmanifest","icon.svg","apple-touch-icon.png","favicon.png"].map(path=>new URL(path,BASE).href);
+const CORE_ASSETS=["","app.css?v=26","app.js?v=53","manifest.webmanifest","icon.svg","apple-touch-icon.png","favicon.png"].map(path=>new URL(path,BASE).href);
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(CORE_ASSETS)).catch(()=>{}).then(()=>self.skipWaiting())));
 self.addEventListener("activate",event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE_NAME).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener("fetch",event=>{
