@@ -415,7 +415,7 @@ async function handle(req,env){
       if(user.role==="customer"||user.role==="operator")return json({error:"دسترسی ندارید."},403);
       const day=p.endsWith("/today")?tehranDate():plusDays(tehranDate(),1);
       const scope=user.role==="operator"?" AND instr(','||?||',', ','||s.specialty||',')>0":"";
-      const query="SELECT a.*,c.first_name customer_first,c.last_name customer_last,c.phone customer_phone,s.name service_name,u.first_name operator_first,u.last_name operator_last FROM appointments a JOIN customers c ON c.id=a.customer_id JOIN services s ON s.id=a.service_id LEFT LEFT JOIN users u ON u.id=a.operator_id WHERE a.status='booked' AND substr(a.starts_at,1,10)=?"+scope+" ORDER BY a.starts_at";
+      const query="SELECT a.*,c.first_name customer_first,c.last_name customer_last,c.phone customer_phone,s.name service_name,u.first_name operator_first,u.last_name operator_last FROM appointments a JOIN customers c ON c.id=a.customer_id JOIN services s ON s.id=a.service_id LEFT JOIN users u ON u.id=a.operator_id WHERE a.status='booked' AND substr(a.starts_at,1,10)=?"+scope+" ORDER BY a.starts_at";
       const statement=env.DB.prepare(query);
       const appointments=(await (scope?statement.bind(day,user.specialty):statement.bind(day)).all()).results;
       return json({appointments,date:day});
