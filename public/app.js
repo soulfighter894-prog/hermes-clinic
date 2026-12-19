@@ -29,15 +29,15 @@ function publicLanding(){
  <div class="public-site">
   <section class="hero-public">
    <div class="hero-copy"><span class="public-kicker">HERMES CLINIC · بندر دیر</span><h1>زیبایی و مراقبت،<br><em>با آرامش و اطمینان</em></h1><p>به کلینیک هرمس خوش آمدید. برای آشنایی با خدمات و هماهنگی نوبت، همراه ما باشید.</p><div class="hero-actions"><a class="gold-btn" href="#services">مشاهده خدمات <span>←</span></a><a class="outline-btn" href="tel:${phone1}">تماس با کلینیک</a></div></div>
-   <div class="hero-seal"><img src="./icon.svg" alt="نشان کلینیک هرمس"><span>HERMES</span><small>CLINIC · DAYYER</small></div>
+   <div class="hero-visual"><img class="hero-treatment-photo" src="https://images.pexels.com/photos/37072271/pexels-photo-37072271.jpeg?auto=compress&cs=tinysrgb&w=1200" alt="مراقبت حرفه‌ای از پوست در کلینیک"><div class="hero-photo-caption"><img src="./icon.svg" alt=""><span>مراقبت تخصصی و زیبایی پوست</span></div></div>
    <div class="hero-orbit orbit-one"></div><div class="hero-orbit orbit-two"></div>
   </section>
   <div class="trust-strip"><span>✦ مراقبت و زیبایی</span><i></i><span>✦ تجربه‌ای آرام</span><i></i><span>✦ کلینیک هرمس</span></div>
   <section class="public-section" id="services"><div class="section-intro"><span class="public-kicker">OUR SERVICES</span><h2>خدمات کلینیک هرمس</h2><p>برای دریافت جزئیات هر خدمت و هماهنگی نوبت با ما تماس بگیرید.</p></div>
    <div class="service-cards">
-    <article class="service-card"><div class="service-symbol">✧</div><span class="service-no">01 / LASER</span><h3>لیزر بدن</h3><p>خدمات لیزر بدن در کلینیک هرمس.</p><a href="tel:${phone1}">اطلاعات و رزرو <b>←</b></a></article>
-    <article class="service-card"><div class="service-symbol">◈</div><span class="service-no">02 / RF</span><h3>RF</h3><p>خدمات RF؛ برای اطلاع از جزئیات با ما در ارتباط باشید.</p><a href="tel:${phone1}">اطلاعات و رزرو <b>←</b></a></article>
-    <article class="service-card"><div class="service-symbol">◇</div><span class="service-no">03 / BODY</span><h3>دستگاه لاغری</h3><p>خدمات دستگاه لاغری در کلینیک هرمس.</p><a href="tel:${phone1}">اطلاعات و رزرو <b>←</b></a></article>
+    <article class="service-card"><img class="service-photo" src="https://images.pexels.com/photos/36930874/pexels-photo-36930874.jpeg?auto=compress&cs=tinysrgb&w=1200" alt="انجام لیزر موهای زائد"><div class="service-card-content"><div class="service-symbol">✧</div><span class="service-no">01 / LASER</span><h3>لیزر بدن</h3><p>خدمات لیزر بدن در کلینیک هرمس.</p><a href="tel:${phone1}">اطلاعات و رزرو <b>←</b></a></div></article>
+    <article class="service-card"><img class="service-photo" src="https://images.pexels.com/photos/12556701/pexels-photo-12556701.jpeg?auto=compress&cs=tinysrgb&w=1200" alt="درمان زیبایی پوست با دستگاه"><div class="service-card-content"><div class="service-symbol">◈</div><span class="service-no">02 / RF</span><h3>RF</h3><p>خدمات RF؛ برای اطلاع از جزئیات با ما در ارتباط باشید.</p><a href="tel:${phone1}">اطلاعات و رزرو <b>←</b></a></div></article>
+    <article class="service-card"><img class="service-photo" src="https://images.pexels.com/photos/7789649/pexels-photo-7789649.jpeg?auto=compress&cs=tinysrgb&w=1200" alt="مراقبت و رسیدگی به پوست"><div class="service-card-content"><div class="service-symbol">◇</div><span class="service-no">03 / BODY</span><h3>دستگاه لاغری</h3><p>خدمات دستگاه لاغری در کلینیک هرمس.</p><a href="tel:${phone1}">اطلاعات و رزرو <b>←</b></a></div></article>
    </div>
   </section>
   <section class="about-band"><div class="about-emblem"><img src="./icon.svg" alt=""></div><div><span class="public-kicker">WELCOME TO HERMES</span><h2>به هرمس خوش آمدید</h2><p>در کلینیک هرمس می‌توانید درباره خدمات زیبایی و مراقبتی اطلاعات بگیرید و برای دریافت نوبت با مجموعه در تماس باشید.</p></div></section>
