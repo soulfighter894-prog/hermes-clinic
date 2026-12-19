@@ -1,6 +1,6 @@
-const CACHE_NAME="hermes-pages-v58";
+const CACHE_NAME="hermes-pages-v59";
 const BASE=new URL("./",self.registration.scope);
-const CORE_ASSETS=["","app.css?v=27","app.js?v=56","manifest.webmanifest","icon.svg","icons.svg","apple-touch-icon.png","favicon.png","images/hero-care.svg","images/laser-care.svg","images/rf-care.svg","images/body-care.svg","images/icon-laser.svg","images/icon-rf.svg","images/icon-body.svg"].map(path=>new URL(path,BASE).href);
+const CORE_ASSETS=["","app.css?v=27","app.js?v=57","manifest.webmanifest","icon.svg","icons.svg","apple-touch-icon.png","favicon.png","images/hero-care.svg","images/laser-care.svg","images/rf-care.svg","images/body-care.svg","images/icon-laser.svg","images/icon-rf.svg","images/icon-body.svg"].map(path=>new URL(path,BASE).href);
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(CORE_ASSETS)).catch(()=>{}).then(()=>self.skipWaiting())));
 self.addEventListener("activate",event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE_NAME).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener("fetch",event=>{
