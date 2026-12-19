@@ -7,7 +7,11 @@ async function derive(password,salt){
   const key=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveBits"]);
   return hex(await crypto.subtle.deriveBits({name:"PBKDF2",salt:enc.encode(salt),iterations:100000,hash:"SHA-256"},key,256));
 }
-const cookie = req => (req.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("hermes_session="))?.slice(15)||"";
+const cookie = req => {
+  const auth=req.headers.get("Authorization")||"";
+  if(auth.startsWith("Bearer "))return auth.slice(7).trim();
+  return (req.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("hermes_session="))?.slice(15)||"";
+};
 async function currentUser(req,env){
   const token=cookie(req); if(!token)return null;
   return await env.DB.prepare("SELECT u.id,u.first_name,u.last_name,u.username,u.role,u.specialty,u.phone FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.active=1").bind(await sha(token),new Date().toISOString()).first();
@@ -53,10 +57,9 @@ async function canSeeCustomer(env,user,customerId){
   }
   return !!(await env.DB.prepare("SELECT id FROM appointments WHERE customer_id=? AND operator_id=? LIMIT 1").bind(customerId,user.id).first());
 }
-async function handle(req,env){
+async function handleApi(req,env){
   const url=new URL(req.url),p=url.pathname;
   if(!p.startsWith("/api/"))return env.ASSETS.fetch(req);
-  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:{"access-control-allow-origin":url.origin,"access-control-allow-credentials":"true","access-control-allow-headers":"content-type","access-control-allow-methods":"GET,POST,PATCH,PUT,DELETE,OPTIONS"}});
   try{
     if(p==="/api/setup/status"&&req.method==="GET"){
       const row=await env.DB.prepare("SELECT COUNT(*) n FROM users WHERE role='manager'").first();return json({available:Number(row?.n||0)===0});
@@ -79,11 +82,11 @@ async function handle(req,env){
       await clearAuthFailures(req,env,username);
       const token=uid()+uid(),expires=new Date(Date.now()+7*86400000).toISOString();
       await env.DB.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)").bind(await sha(token),u.id,expires).run();
-      return new Response(JSON.stringify({ok:true,user:{id:u.id,firstName:u.first_name,lastName:u.last_name,role:u.role}}),{headers:{"content-type":"application/json","cache-control":"no-store","set-cookie":"hermes_session="+token+"; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=604800"}});
+      return new Response(JSON.stringify({ok:true,token,user:{id:u.id,firstName:u.first_name,lastName:u.last_name,role:u.role}}),{headers:{"content-type":"application/json","cache-control":"no-store","cache-control":"no-store"}});
     }
     if(p==="/api/auth/logout"&&req.method==="POST"){
       const t=cookie(req);if(t)await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await sha(t)).run();
-      return new Response(JSON.stringify({ok:true}),{headers:{"content-type":"application/json","set-cookie":"hermes_session=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0"}});
+      return new Response(JSON.stringify({ok:true}),{headers:{"content-type":"application/json","cache-control":"no-store"}});
     }
     const user=await currentUser(req,env);
     if(p==="/api/auth/me"&&req.method==="GET")return user?json({user}):json({error:"وارد حساب شوید."},401);
@@ -415,7 +418,7 @@ async function handle(req,env){
       if(user.role==="customer"||user.role==="operator")return json({error:"دسترسی ندارید."},403);
       const day=p.endsWith("/today")?tehranDate():plusDays(tehranDate(),1);
       const scope=user.role==="operator"?" AND instr(','||?||',', ','||s.specialty||',')>0":"";
-      const query="SELECT a.*,c.first_name customer_first,c.last_name customer_last,c.phone customer_phone,s.name service_name,u.first_name operator_first,u.last_name operator_last FROM appointments a JOIN customers c ON c.id=a.customer_id JOIN services s ON s.id=a.service_id LEFT LEFT JOIN users u ON u.id=a.operator_id WHERE a.status='booked' AND substr(a.starts_at,1,10)=?"+scope+" ORDER BY a.starts_at";
+      const query="SELECT a.*,c.first_name customer_first,c.last_name customer_last,c.phone customer_phone,s.name service_name,u.first_name operator_first,u.last_name operator_last FROM appointments a JOIN customers c ON c.id=a.customer_id JOIN services s ON s.id=a.service_id LEFT JOIN users u ON u.id=a.operator_id WHERE a.status='booked' AND substr(a.starts_at,1,10)=?"+scope+" ORDER BY a.starts_at";
       const statement=env.DB.prepare(query);
       const appointments=(await (scope?statement.bind(day,user.specialty):statement.bind(day)).all()).results;
       return json({appointments,date:day});
@@ -423,5 +426,24 @@ async function handle(req,env){
     if(p==="/api/settings"&&req.method==="GET")return json({settings:{clinicName:"کلینیک هرمس",timezone:"Asia/Tehran",startTime:"16:00",endTime:"20:00",slotMinutes:30,closedWeekday:5}});
     return json({error:"مسیر درخواستی پیدا نشد."},404);
   }catch(e){const message=String(e?.message||e);console.error("HERMES_API_ERROR",p,e?.stack||e);if(message.includes("service_slot_key"))return json({error:"این ساعت برای این خدمت پر است. ساعت دیگری انتخاب کنید."},409);if(message.includes("appointments.operator_id"))return json({error:"این زمان هم‌زمان رزرو شد. ساعت دیگری انتخاب کنید."},409);if(message.includes("users.username"))return json({error:"این نام کاربری قبلاً استفاده شده است."},409);if(message.includes("customers.user_id"))return json({error:"این حساب قبلاً به یک پرونده مشتری متصل شده است."},409);return json({error:"خطای داخلی سامانه."},500)}
+}
+const ALLOWED_ORIGIN="https://soulfighter894-prog.github.io";
+async function handle(req,env){
+  const url=new URL(req.url),origin=req.headers.get("Origin");
+  if(url.pathname.startsWith("/api/")){
+    if(origin!==ALLOWED_ORIGIN)return new Response("Origin not allowed",{status:403});
+    if(req.method==="OPTIONS")return new Response(null,{status:204,headers:{
+      "access-control-allow-origin":ALLOWED_ORIGIN,
+      "access-control-allow-methods":"GET,POST,PATCH,PUT,DELETE,OPTIONS",
+      "access-control-allow-headers":"Authorization,Content-Type",
+      "access-control-max-age":"86400",
+      "vary":"Origin"
+    }});
+    const response=await handleApi(req,env),headers=new Headers(response.headers);
+    headers.set("access-control-allow-origin",ALLOWED_ORIGIN);
+    headers.set("vary","Origin");
+    return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
+  }
+  return handleApi(req,env);
 }
 export default {fetch:handle};
