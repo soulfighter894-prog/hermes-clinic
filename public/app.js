@@ -4,7 +4,16 @@ const fmt=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'lo
 const jalaliParts=d=>{const p=Object.fromEntries(jalaliPartsFmt.formatToParts(d).map(x=>[x.type,x.value]));return {year:Number(p.year),month:Number(p.month),day:Number(p.day)}},jalaliMonthStart=date=>{let d=new Date(date.getFullYear(),date.getMonth(),date.getDate(),12);while(jalaliParts(d).day!==1)d.setDate(d.getDate()-1);return d},shiftJalaliMonth=(date,delta)=>{let d=jalaliMonthStart(date);if(delta>0){d.setDate(d.getDate()+1);while(jalaliParts(d).day!==1)d.setDate(d.getDate()+1)}else if(delta<0){d.setDate(d.getDate()-1);while(jalaliParts(d).day!==1)d.setDate(d.getDate()-1)}return d},jalaliDay=s=>num(jalaliParts(new Date(dateOf(s)+'T12:00:00')).day),jalaliToGregorian=(y,m,day)=>{let d=new Date(y+621,0,1,12),end=new Date(y+623,0,1,12);for(;d<end;d.setDate(d.getDate()+1)){const p=jalaliParts(d);if(p.year===y&&p.month===m&&p.day===day)return dateStr(d)}return null},faDigits=s=>String(s).replace(/[۰-۹]/g,x=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(x)).replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x));
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=n=>new Intl.NumberFormat('fa-IR').format(n),dateStr=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),today=()=>{let p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',calendar:'gregory',numberingSystem:'latn',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()),v=Object.fromEntries(p.map(x=>[x.type,x.value]));return v.year+'-'+v.month+'-'+v.day},tehranTodayDate=()=>{let [y,m,d]=today().split('-').map(Number);return new Date(y,m-1,d,12,0,0)},plus=(s,n)=>{let d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return dateStr(d)},stamp=(d,t)=>d+'T'+t+':00+03:30',dateOf=s=>String(s||'').slice(0,10),timeOf=s=>String(s||'').slice(11,16),jalali=s=>fmt.format(new Date(dateOf(s)+'T12:00:00')),friday=s=>new Date(s+'T12:00:00').getDay()===5;S.date=tehranTodayDate();
-async function api(p,m='GET',b){let r=await fetch('/api'+p,{method:m,headers:b?{'content-type':'application/json'}:{},body:b?JSON.stringify(b):undefined,credentials:'same-origin'}),d={};try{d=await r.json()}catch{}if(!r.ok){let x=Error(d.error||'خطا در ارتباط با سرور');x.data=d;throw x}return d}
+const API_BASE='https://hermes-clinic.soulfighter894.workers.dev';
+async function api(p,m='GET',b){
+ const headers={};if(b)headers['content-type']='application/json';
+ const token=localStorage.getItem('hermes_session_token');if(token)headers.authorization='Bearer '+token;
+ const r=await fetch(API_BASE+'/api'+p,{method:m,headers,body:b?JSON.stringify(b):undefined,credentials:'omit'});let d={};try{d=await r.json()}catch{}
+ if(!r.ok){if(r.status===401)localStorage.removeItem('hermes_session_token');let x=Error(d.error||'خطا در ارتباط با سرور');x.data=d;throw x}
+ if(p==='/auth/login'&&d.token)localStorage.setItem('hermes_session_token',d.token);
+ if(p==='/auth/logout')localStorage.removeItem('hermes_session_token');
+ return d
+}
 function fld(label,name,type='text',required=true){return `<label class="field"><span>`+label+`</span><input name="`+name+`" type="`+type+`" `+(required?'required':'')+`></label>`}
 function sel(label,name,items){return `<label class="field"><span>`+label+`</span><select name="`+name+`" required><option value="">انتخاب کنید</option>`+items.map(x=>`<option value="`+esc(x.value)+`">`+esc(x.label)+`</option>`).join('')+`</select></label>`}
 function head(title,sub='',action=''){return `<div class="pagehead"><div><span class="eyebrow">HERMES / کلینیک هرمس</span><h1>`+title+`</h1><p class="muted">`+sub+`</p></div>`+action+`</div>`}
@@ -131,4 +140,4 @@ root.addEventListener('input',e=>{if(e.target.id==='search'){S.search=e.target.v
 document.addEventListener('click',async e=>{const logout=e.target.closest('#logout');if(!logout||logout.disabled)return;logout.disabled=true;try{await api('/auth/logout','POST',{});S.user=null;S.page='home';nav.hidden=true;login()}catch(x){logout.disabled=false;toast(x.message||'خروج انجام نشد.',true)}});
 
 boot().catch(e=>{root.innerHTML='خطا: '+esc(e.message)});
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{}));
