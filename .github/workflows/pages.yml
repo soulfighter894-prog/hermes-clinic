@@ -26,6 +26,61 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
+      - name: Validate SEO files and internal links
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from html.parser import HTMLParser
+          from urllib.parse import urlparse, unquote
+          import xml.etree.ElementTree as ET
+          root = Path("public")
+          class Audit(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.title = False
+                  self.title_text = ""
+                  self.desc = False
+                  self.canonical = False
+                  self.images_without_alt = 0
+                  self.links = []
+              def handle_starttag(self, tag, attrs):
+                  a = dict(attrs)
+                  if tag == "title": self.title = True
+                  if tag == "meta" and a.get("name", "").lower() == "description" and a.get("content", "").strip(): self.desc = True
+                  if tag == "link" and "canonical" in a.get("rel", "").lower() and a.get("href", "").strip(): self.canonical = True
+                  if tag == "img":
+                      if "alt" not in a: self.images_without_alt += 1
+                  if tag == "a" and a.get("href"): self.links.append(a["href"])
+              def handle_endtag(self, tag):
+                  if tag == "title": self.title = False
+              def handle_data(self, data):
+                  if self.title: self.title_text += data
+          pages = [root / "index.html"] + sorted(p / "index.html" for p in root.iterdir() if p.is_dir() and (p / "index.html").exists() and p.name != "admin")
+          errors = []
+          for page in pages:
+              audit = Audit()
+              audit.feed(page.read_text(encoding="utf-8"))
+              if not audit.title_text.strip(): errors.append(f"{page}: missing title")
+              if not audit.desc: errors.append(f"{page}: missing meta description")
+              if not audit.canonical: errors.append(f"{page}: missing canonical")
+              if audit.images_without_alt: errors.append(f"{page}: {audit.images_without_alt} image(s) missing alt")
+              for href in audit.links:
+                  u = urlparse(href)
+                  if u.scheme or u.netloc or href.startswith(("#", "mailto:", "tel:", "javascript:")): continue
+                  target = unquote(u.path)
+                  if not target: target = page.parent.as_posix()
+                  candidate = (page.parent / target).resolve()
+                  if target.startswith("/"): candidate = (root / target.lstrip("/")).resolve()
+                  if candidate.is_dir(): candidate = candidate / "index.html"
+                  if not candidate.exists(): errors.append(f"{page}: broken local link {href}")
+          sitemap = ET.parse(root / "sitemap.xml").getroot()
+          locs = [n.text for n in sitemap.findall("{http://www.sitemaps.org/schemas/sitemap/0.9}url/{http://www.sitemaps.org/schemas/sitemap/0.9}loc")]
+          if len(locs) != len(pages): errors.append(f"sitemap has {len(locs)} URLs but found {len(pages)} public pages")
+          if errors:
+              print("\\n".join(errors))
+              raise SystemExit(1)
+          print(f"SEO validation passed: {len(pages)} pages, {len(locs)} sitemap URLs, titles/descriptions/canonicals and local links checked.")
+          PY
       - name: Upload frontend
         uses: actions/upload-pages-artifact@v3
         with:
