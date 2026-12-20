@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+ <radialGradient id="bg" cx="50%" cy="42%" r="65%"><stop stop-color="#176044"/><stop offset="1" stop-color="#06291e"/></radialGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0a0"/><stop offset=".38" stop-color="#c69a3c"/><stop offset=".72" stop-color="#f6dc82"/><stop offset="1" stop-color="#806022"/></linearGradient>
+ <linearGradient id="green" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#a8d7a2"/><stop offset=".35" stop-color="#16734d"/><stop offset="1" stop-color="#032b20"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<circle cx="256" cy="256" r="205" fill="#082f23" stroke="url(#gold)" stroke-width="12"/>
+<circle cx="256" cy="256" r="188" fill="none" stroke="#b48b39" stroke-width="3" opacity=".8"/>
+<!-- wings -->
+<path d="M248 150C204 103 146 96 65 127c38 3 62 19 82 40-30-10-60-8-91 8 52 3 81 20 104 45-27-8-49-4-72 8 62 1 104-18 143-56z" fill="url(#gold)" stroke="#4a3b18" stroke-width="5"/>
+<path d="M264 150c44-47 102-54 183-23-38 3-62 19-82 40 30-10 60-8 91 8-52 3-81 20-104 45 27-8 49-4 72 8-62 1-104-18-143-56z" fill="url(#gold)" stroke="#4a3b18" stroke-width="5"/>
+<path d="M95 139l91 38m-107-15 101 43m-83-8 77 30m147-88-91 38m107-15-101 43m83-8-77 30" stroke="#fff0ad" stroke-width="7" stroke-linecap="round" opacity=".8"/>
+<!-- staff -->
+<path d="M256 103v312" stroke="url(#gold)" stroke-width="15" stroke-linecap="round"/>
+<circle cx="256" cy="91" r="24" fill="url(#gold)" stroke="#4b3b18" stroke-width="6"/>
+<!-- entwined serpents -->
+<path d="M256 174c-72 18-75 72-20 92 55 20 59 51 9 75-45 21-45 55 11 76" fill="none" stroke="#061d16" stroke-width="35" stroke-linecap="round"/>
+<path d="M256 174c72 18 75 72 20 92-55 20-59 51-9 75 45 21 45 55-11 76" fill="none" stroke="#061d16" stroke-width="35" stroke-linecap="round"/>
+<path d="M256 174c-72 18-75 72-20 92 55 20 59 51 9 75-45 21-45 55 11 76" fill="none" stroke="url(#green)" stroke-width="24" stroke-linecap="round"/>
+<path d="M256 174c72 18 75 72 20 92-55 20-59 51-9 75 45 21 45 55-11 76" fill="none" stroke="url(#green)" stroke-width="24" stroke-linecap="round"/>
+<path d="M240 176l-16-20 2-17 17 10 13-9 16 10-1 18-15 11" fill="#1d7b50" stroke="url(#gold)" stroke-width="5" stroke-linejoin="round"/>
+<path d="M221 417l35 47 35-47" fill="none" stroke="url(#gold)" stroke-width="9" stroke-linejoin="round"/>
+<path d="M237 222l-18 5m56 5 18 5m-75 84-17 8m93 2 17 8" stroke="#b6d59a" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+</svg>

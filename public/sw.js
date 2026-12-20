@@ -1,10 +1,4 @@
-const CACHE_NAME="hermes-pages-v59";
-const BASE=new URL("./",self.registration.scope);
-const CORE_ASSETS=["","app.css?v=27","app.js?v=57","manifest.webmanifest","icon.svg","icons.svg","apple-touch-icon.png","favicon.png","images/hero-care.svg","images/laser-care.svg","images/rf-care.svg","images/body-care.svg","images/icon-laser.svg","images/icon-rf.svg","images/icon-body.svg"].map(path=>new URL(path,BASE).href);
-self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(CORE_ASSETS)).catch(()=>{}).then(()=>self.skipWaiting())));
-self.addEventListener("activate",event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE_NAME).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
-self.addEventListener("fetch",event=>{
- const request=event.request,url=new URL(request.url);
- if(request.method!=="GET"||url.origin!==self.location.origin||!url.pathname.startsWith(new URL("./",self.registration.scope).pathname))return;
- event.respondWith(fetch(request).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE_NAME).then(cache=>cache.put(request,copy));}return response;}).catch(()=>caches.match(request).then(hit=>hit||caches.match(new URL("./",self.registration.scope).href))));
-});
+const CACHE_NAME="hermes-public-v1";const BASE=new URL("./",self.registration.scope);const CORE=["","index.html","assets/css/main.css?v=1","assets/js/site.js?v=1","manifest.webmanifest","icon.svg","apple-touch-icon.png"].map(p=>new URL(p,BASE).href);
+self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE_NAME).then(c=>c.addAll(CORE)).catch(()=>{}).then(()=>self.skipWaiting())));
+self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>(k.startsWith("hermes-public-")||k.startsWith("hermes-pages-"))&&k!==CACHE_NAME).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener("fetch",e=>{const r=e.request,u=new URL(r.url),scope=new URL("./",self.registration.scope).pathname;if(r.method!=="GET"||u.origin!==self.location.origin||!u.pathname.startsWith(scope)||u.pathname.startsWith(scope+"admin/"))return;e.respondWith(fetch(r).then(res=>{if(res.ok){const copy=res.clone();caches.open(CACHE_NAME).then(c=>c.put(r,copy))}return res}).catch(()=>caches.match(r).then(hit=>hit||caches.match(new URL("./",self.registration.scope).href))))});
