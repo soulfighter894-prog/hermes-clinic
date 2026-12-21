@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - "public/**"
+      - "src/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 permissions:
@@ -23,7 +24,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Validate JavaScript syntax
-        run: node --check public/app.js
+        run: |
+          node --check public/app.js
+          node --check src/worker.js
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
