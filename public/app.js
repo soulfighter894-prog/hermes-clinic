@@ -9,7 +9,7 @@ let prefetchStartedFor='';
 function scheduleManagerPrefetch(){if(S.user?.role!=='manager'||prefetchStartedFor===S.user.id)return;prefetchStartedFor=S.user.id;const id=S.user.id,day=today();const jobs=[
  async()=>{const key='customers:'+id+':';if(!pageCache.has(key)){const d=await api('/customers');putPageCache(key,d.customers)}},
  async()=>{const key='appointments:'+id+':'+day;if(!pageCache.has(key)){const d=await api('/appointments?from='+encodeURIComponent(stamp(day,'00:00'))+'&to='+encodeURIComponent(stamp(plus(day,60),'00:00')));putPageCache(key,d)}},
- async()=>{if(!S.reminderData){const [todayData,tomorrowData]=await Promise.all([api('/reminders/today'),api('/reminders/tomorrow')]);S.reminderData={today:todayData,tomorrow:tomorrowData}}},
+ async()=>{if(!S.reminderData){const todayData=await api('/reminders/today');const tomorrowData=await api('/reminders/tomorrow');S.reminderData={today:todayData,tomorrow:tomorrowData}}},
  async()=>{const key='requests:'+id;if(!pageCache.has(key)){const d=await api('/requests');putPageCache(key,d)}},
  async()=>{const key='users:'+id;if(!pageCache.has(key)){const d=await api('/users');putPageCache(key,d)}}
  ];let next=0;const worker=async()=>{while(next<jobs.length){const job=jobs[next++];try{await job()}catch(_){/* A failed prefetch must never interrupt the active section. */}}};void Promise.all([worker(),worker()])}
