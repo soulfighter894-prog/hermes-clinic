@@ -84,7 +84,7 @@ async function render(){
   if(S.page==='newap')return await newAppointment();
  }catch(error){
   if(S.page!==requestedPage)return;
-  root.innerHTML='<section class="card load-error"><b>بارگذاری این بخش انجام نشد</b><p>'+esc(error?.message||'ارتباط با سرور برقرار نشد.')+'</p><button type="button" class="btn primary" data-go="'+esc(requestedPage)+'">تلاش مجدد</button></section>';
+  root.innerHTML='<section class="card load-error"><b>بارگذاری این بخش انجام نشد</b><p>'+esc(error?.message||'ارتباط با سرور برقرار نشد.')+'</p></section>';
  }
 }
 async function operatorHome(){let d=await api('/appointments?from='+encodeURIComponent(stamp(today(),'00:00'))+'&to='+encodeURIComponent(stamp(plus(today(),60),'00:00'))),current=d.appointments.filter(x=>x.status==='booked');root.innerHTML=head('سلام '+esc(S.user.first_name),'پنل اختصاصی اپراتور')+card('نوبت‌های جاری شما',current.length?current.map(row).join(''):empty('نوبت جاری برای خدمات شما ثبت نشده است'))+'<div id="toast" class="toast"></div>'}
