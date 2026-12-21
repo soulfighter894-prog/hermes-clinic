@@ -339,3 +339,5 @@ body{background:#0b261e}
 .service-symbol .ui-icon{width:27px;height:27px;color:#e5ca86}
 .contact-icon .ui-icon{width:19px;height:19px}
 .admin-entry .ui-icon{width:18px;height:18px}
+
+.loading{min-height:180px;display:flex;align-items:center;justify-content:center;gap:12px;color:var(--muted);font-size:13px}.loading-spinner{width:20px;height:20px;border:2px solid #c59ae844;border-top-color:#c59ae8;border-radius:50%;animation:hermes-spin .75s linear infinite}@keyframes hermes-spin{to{transform:rotate(360deg)}}.load-error{margin-top:24px;text-align:center}.load-error p{color:var(--muted);font-size:12px;line-height:1.9}
