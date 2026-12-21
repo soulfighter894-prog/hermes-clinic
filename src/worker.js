@@ -110,10 +110,16 @@ async function handleApi(req,env){
       }
       const today=tehranDate(),tomorrow=plusDays(today,1);
       const scope=user.role==="operator"?" AND instr(','||?||',', ','||s.specialty||',')>0":"",args=user.role==="operator"?[stamp(today,"00:00"),stamp(tomorrow,"00:00"),user.specialty]:[stamp(today,"00:00"),stamp(tomorrow,"00:00")];
-      const q=await env.DB.prepare("SELECT COUNT(*) n FROM appointments a JOIN services s ON s.id=a.service_id WHERE a.status='booked' AND a.starts_at>=? AND a.starts_at<?"+scope).bind(...args).first();
-      const customers=user.role==="manager"?await env.DB.prepare("SELECT COUNT(*) n FROM customers").first():await env.DB.prepare("SELECT COUNT(DISTINCT a.customer_id) n FROM appointments a JOIN services s ON s.id=a.service_id WHERE instr(','||?||',', ','||s.specialty||',')>0").bind(user.specialty).first();
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS booking_requests(id TEXT PRIMARY KEY,customer_id TEXT NOT NULL,service_id TEXT NOT NULL,operator_id TEXT NOT NULL,starts_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_by TEXT,reviewed_at TEXT)").run();
-      const pending=user.role==="manager"?await env.DB.prepare("SELECT (SELECT COUNT(*) FROM appointment_requests WHERE status='pending')+(SELECT COUNT(*) FROM booking_requests WHERE status='pending') n").first():{n:0};
+      const [q,customers,pending]=await Promise.all([
+        env.DB.prepare("SELECT COUNT(*) n FROM appointments a JOIN services s ON s.id=a.service_id WHERE a.status='booked' AND a.starts_at>=? AND a.starts_at<?"+scope).bind(...args).first(),
+        user.role==="manager"
+          ? env.DB.prepare("SELECT COUNT(*) n FROM customers").first()
+          : env.DB.prepare("SELECT COUNT(DISTINCT a.customer_id) n FROM appointments a JOIN services s ON s.id=a.service_id WHERE instr(','||?||',', ','||s.specialty||',')>0").bind(user.specialty).first(),
+        user.role==="manager"
+          ? env.DB.prepare("SELECT (SELECT COUNT(*) FROM appointment_requests WHERE status='pending')+(SELECT COUNT(*) FROM booking_requests WHERE status='pending') n").first()
+          : Promise.resolve({n:0})
+      ]);
       return json({user,stats:{today:q.n,customers:customers.n,pending:pending.n}});
     }
     if(p==="/api/services"&&req.method==="GET")return json({services:(await env.DB.prepare("SELECT * FROM services WHERE active=1 ORDER BY name").all()).results});
@@ -418,9 +424,10 @@ async function handleApi(req,env){
       if(user.role==="customer"||user.role==="operator")return json({error:"دسترسی ندارید."},403);
       const day=p.endsWith("/today")?tehranDate():plusDays(tehranDate(),1);
       const scope=user.role==="operator"?" AND instr(','||?||',', ','||s.specialty||',')>0":"";
-      const query="SELECT a.*,c.first_name customer_first,c.last_name customer_last,c.phone customer_phone,s.name service_name,u.first_name operator_first,u.last_name operator_last FROM appointments a JOIN customers c ON c.id=a.customer_id JOIN services s ON s.id=a.service_id LEFT JOIN users u ON u.id=a.operator_id WHERE a.status='booked' AND substr(a.starts_at,1,10)=?"+scope+" ORDER BY a.starts_at";
+      const nextDay=plusDays(day,1);
+      const query="SELECT a.*,c.first_name customer_first,c.last_name customer_last,c.phone customer_phone,s.name service_name,u.first_name operator_first,u.last_name operator_last FROM appointments a JOIN customers c ON c.id=a.customer_id JOIN services s ON s.id=a.service_id LEFT JOIN users u ON u.id=a.operator_id WHERE a.status='booked' AND a.starts_at>=? AND a.starts_at<?"+scope+" ORDER BY a.starts_at";
       const statement=env.DB.prepare(query);
-      const appointments=(await (scope?statement.bind(day,user.specialty):statement.bind(day)).all()).results;
+      const appointments=(await (scope?statement.bind(stamp(day,"00:00"),stamp(nextDay,"00:00"),user.specialty):statement.bind(stamp(day,"00:00"),stamp(nextDay,"00:00"))).all()).results;
       return json({appointments,date:day});
     }
     if(p==="/api/settings"&&req.method==="GET")return json({settings:{clinicName:"کلینیک هرمس",timezone:"Asia/Tehran",startTime:"16:00",endTime:"20:00",slotMinutes:30,closedWeekday:5}});
