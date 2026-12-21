@@ -341,3 +341,11 @@ body{background:#0b261e}
 .admin-entry .ui-icon{width:18px;height:18px}
 
 .loading{min-height:180px;display:flex;align-items:center;justify-content:center;gap:12px;color:var(--muted);font-size:13px}.loading-spinner{width:20px;height:20px;border:2px solid #c59ae844;border-top-color:#c59ae8;border-radius:50%;animation:hermes-spin .75s linear infinite}@keyframes hermes-spin{to{transform:rotate(360deg)}}.load-error{margin-top:24px;text-align:center}.load-error p{color:var(--muted);font-size:12px;line-height:1.9}
+
+
+/* Actual stage-based boot progress: advances only when a real initialization step completes. */
+.boot-loading{min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px 20px;color:var(--ui-ink)}
+.boot-loading-title{display:flex;align-items:center;justify-content:center;gap:11px;font-size:13px;font-weight:600}
+.boot-progress{width:min(330px,78vw);height:4px;overflow:hidden;border-radius:20px;background:#ffffff18;border:1px solid #d5b66e25;direction:ltr}
+.boot-progress>span{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#4c9a70,#d5b66e);transition:width .22s ease}
+.boot-progress-label{font-size:10px;color:var(--muted);text-align:center;line-height:1.8}
