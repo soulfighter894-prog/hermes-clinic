@@ -15,3 +15,6 @@
 .seo-main .seo-hero:after{content:"";position:absolute;left:-65px;bottom:-105px;width:230px;height:230px;border:1px solid rgba(228,207,158,.16);border-radius:50%;box-shadow:0 0 0 18px rgba(228,207,158,.025),0 0 0 38px rgba(228,207,158,.02);pointer-events:none}
 .seo-main .seo-hero>*{position:relative;z-index:1}
 @media(max-width:680px){.service-media{height:105px}.service-body{min-height:160px}}
+
+/* Discreet admin entry in the public-site footer. */
+.footer-admin-link{color:rgba(228,207,158,.68);font-size:10px;text-decoration:none;opacity:.78;transition:opacity .2s,color .2s}.footer-admin-link:hover,.footer-admin-link:focus-visible{color:var(--gold-light);opacity:1;text-decoration:underline}
