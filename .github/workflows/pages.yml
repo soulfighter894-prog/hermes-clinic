@@ -52,6 +52,7 @@ jobs:
               def handle_starttag(self, tag, attrs):
                   a = dict(attrs)
                   if tag == "title": self.title = True
+                  if tag == "h1": self.h1_count += 1
                   if tag == "meta" and a.get("name", "").lower() == "description" and a.get("content", "").strip(): self.desc = True
                   if tag == "meta" and a.get("name", "").lower() == "robots" and "noindex" in a.get("content", "").lower(): self.noindex = True
                   if tag == "link" and "canonical" in a.get("rel", "").lower() and a.get("href", "").strip(): self.canonical = True
@@ -68,11 +69,13 @@ jobs:
           for page in all_pages:
               audit = Audit()
               audit.feed(page.read_text(encoding="utf-8"))
-              if not audit.noindex: pages.append(page)
-              if not audit.title_text.strip(): errors.append(f"{page}: missing title")
-              if not audit.desc: errors.append(f"{page}: missing meta description")
-              if not audit.canonical: errors.append(f"{page}: missing canonical")
-              if audit.images_without_alt: errors.append(f"{page}: {audit.images_without_alt} image(s) missing alt")
+              if not audit.noindex:
+                  pages.append(page)
+                  if not audit.title_text.strip(): errors.append(f"{page}: missing title")
+                  if not audit.desc: errors.append(f"{page}: missing meta description")
+                  if not audit.canonical: errors.append(f"{page}: missing canonical")
+                  if audit.h1_count != 1: errors.append(f"{page}: expected exactly one H1, found {audit.h1_count}")
+                  if audit.images_without_alt: errors.append(f"{page}: {audit.images_without_alt} image(s) missing alt")
               for href in audit.links:
                   u = urlparse(href)
                   if u.scheme or u.netloc or href.startswith(("#", "mailto:", "tel:", "javascript:")): continue
@@ -84,7 +87,14 @@ jobs:
                   if not candidate.exists(): errors.append(f"{page}: broken local link {href}")
           sitemap = ET.parse(root / "sitemap.xml").getroot()
           locs = [n.text for n in sitemap.findall("{http://www.sitemaps.org/schemas/sitemap/0.9}url/{http://www.sitemaps.org/schemas/sitemap/0.9}loc")]
-          if len(locs) != len(pages): errors.append(f"sitemap has {len(locs)} URLs but found {len(pages)} public pages")
+          base_url = "https://soulfighter894-prog.github.io/hermes-clinic/"
+          expected = set()
+          for page in pages:
+              rel = page.parent.relative_to(root)
+              suffix = "" if str(rel) == "." else rel.as_posix() + "/"
+              expected.add(base_url + suffix)
+          if len(locs) != len(set(locs)): errors.append("sitemap contains duplicate URLs")
+          if set(locs) != expected: errors.append("sitemap URLs do not match the indexable public pages")
           if errors:
               print("\\n".join(errors))
               raise SystemExit(1)
