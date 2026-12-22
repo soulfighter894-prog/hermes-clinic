@@ -44,6 +44,7 @@ jobs:
                   super().__init__()
                   self.title = False
                   self.title_text = ""
+                  self.h1_count = 0
                   self.noindex = False
                   self.desc = False
                   self.canonical = False
@@ -96,7 +97,7 @@ jobs:
           if len(locs) != len(set(locs)): errors.append("sitemap contains duplicate URLs")
           if set(locs) != expected: errors.append("sitemap URLs do not match the indexable public pages")
           if errors:
-              print("\\n".join(errors))
+              print("\n".join(errors))
               raise SystemExit(1)
           print(f"SEO validation passed: {len(pages)} pages, {len(locs)} sitemap URLs, titles/descriptions/canonicals and local links checked.")
           PY
