@@ -44,6 +44,7 @@ jobs:
                   super().__init__()
                   self.title = False
                   self.title_text = ""
+                  self.noindex = False
                   self.desc = False
                   self.canonical = False
                   self.images_without_alt = 0
@@ -52,6 +53,7 @@ jobs:
                   a = dict(attrs)
                   if tag == "title": self.title = True
                   if tag == "meta" and a.get("name", "").lower() == "description" and a.get("content", "").strip(): self.desc = True
+                  if tag == "meta" and a.get("name", "").lower() == "robots" and "noindex" in a.get("content", "").lower(): self.noindex = True
                   if tag == "link" and "canonical" in a.get("rel", "").lower() and a.get("href", "").strip(): self.canonical = True
                   if tag == "img":
                       if "alt" not in a: self.images_without_alt += 1
@@ -60,11 +62,13 @@ jobs:
                   if tag == "title": self.title = False
               def handle_data(self, data):
                   if self.title: self.title_text += data
-          pages = [root / "index.html"] + sorted(p / "index.html" for p in root.iterdir() if p.is_dir() and (p / "index.html").exists() and p.name != "admin")
+          all_pages = [root / "index.html"] + sorted(p / "index.html" for p in root.iterdir() if p.is_dir() and (p / "index.html").exists() and p.name != "admin")
+          pages = []
           errors = []
-          for page in pages:
+          for page in all_pages:
               audit = Audit()
               audit.feed(page.read_text(encoding="utf-8"))
+              if not audit.noindex: pages.append(page)
               if not audit.title_text.strip(): errors.append(f"{page}: missing title")
               if not audit.desc: errors.append(f"{page}: missing meta description")
               if not audit.canonical: errors.append(f"{page}: missing canonical")
