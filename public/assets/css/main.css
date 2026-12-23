@@ -18,3 +18,9 @@
 
 /* Discreet admin entry in the public-site footer. */
 .footer-admin-link{color:rgba(228,207,158,.68);font-size:10px;text-decoration:none;opacity:.78;transition:opacity .2s,color .2s}.footer-admin-link:hover,.footer-admin-link:focus-visible{color:var(--gold-light);opacity:1;text-decoration:underline}
+
+/* Double-chin poster card: let the image fill a consistent 4:3 media frame. */
+.service-media-poster{height:auto;aspect-ratio:4/3;display:block;position:relative;overflow:hidden;padding:0}
+.service-media-poster:before,.service-media-poster:after{display:none}
+.service-media-poster img{display:block!important;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
+@media(max-width:680px){.service-media-poster{height:auto;aspect-ratio:4/3}}
