@@ -136,7 +136,7 @@ function renderReminderView(){
     if(!data.appointments.length)return empty('برای '+word+' نوبتی ثبت نشده است');
     return data.appointments.map(a=>{
       const phone=String(a.customer_phone||'').replace(/^0/,'+98');
-      const msg='سلام '+a.customer_first+' عزیز 🌷\\n\\nیادآوری نوبت شما در کلینیک هرمس: '+word+' ساعت '+timeOf(a.starts_at)+' برای خدمت '+a.service_name+'.\\n\\nمنتظر دیدار شما هستیم.\\nکلینیک هرمس';
+      const msg='سلام '+a.customer_first+' عزیز 🌷\n\nیادآوری نوبت شما در کلینیک هرمس: '+word+' ساعت '+timeOf(a.starts_at)+' برای خدمت '+a.service_name+'.\n\nمنتظر دیدار شما هستیم.\nکلینیک هرمس';
       return `<div class="reminder-row"><div class="appointment-info"><b>${esc(a.customer_first+' '+a.customer_last)}</b><span>${esc(a.service_name)} · ${timeOf(a.starts_at)}</span><small>${esc(a.customer_phone)}</small></div><a class="btn sms-btn" href="sms:${encodeURIComponent(phone)}?body=${encodeURIComponent(msg)}">ارسال پیامک</a></div>`;
     }).join('');
   };
